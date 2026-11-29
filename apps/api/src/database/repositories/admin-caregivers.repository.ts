@@ -102,6 +102,7 @@ export interface AdminCaregiverDetail {
   has_pending_edits: boolean;
   created_at: Date;
   verified_at: Date | null;
+  rejected_at: Date | null;
 }
 
 const SORT_COLUMNS: Record<AdminCaregiverListSort['sort'], string> = {
@@ -229,7 +230,7 @@ export class AdminCaregiversRepository {
     const [listResult, countResult] = await Promise.all([
       this.db.query<AdminCaregiverListItem>(
         `SELECT cp.id AS profile_id, cp.user_id, cp.caregiver_number, u.full_name, u.phone, cp.gender, cp.age,
-                cp.highest_qualification, cp.verification_status, cp.created_at,
+                cp.highest_qualification, cp.verification_status, cp.created_at, cp.verified_at, cp.rejected_at,
                 an.internal_notes AS notes,
                 CASE WHEN cp.verification_status = 'assigned' THEN COALESCE((
                   SELECT jsonb_agg(x.a ORDER BY x.a->>'accepted_at') FROM (
@@ -281,7 +282,7 @@ export class AdminCaregiversRepository {
               cp.aadhaar_document_url, cp.other_document_urls, cp.religion,
               cp.terms_accepted,
               cp.verification_status, cp.rejection_message,
-              cp.has_pending_edits, cp.created_at, cp.verified_at
+              cp.has_pending_edits, cp.created_at, cp.verified_at, cp.rejected_at
        FROM caregiver_profiles cp
        JOIN users u ON u.id = cp.user_id
        WHERE cp.id = $1`,
@@ -352,7 +353,7 @@ export class AdminCaregiversRepository {
     if (status === 'available') {
       await runner.query(
         `UPDATE caregiver_profiles
-         SET verification_status = $2, verified_at = NOW(), verified_by = $3, rejection_message = NULL,
+         SET verification_status = $2, verified_at = NOW(), verified_by = $3, rejection_message = NULL, rejected_at = NULL,
              updated_at = NOW()
          WHERE id = $1`,
         [profileId, status, adminId],
@@ -360,7 +361,7 @@ export class AdminCaregiversRepository {
     } else if (status === 'rejected') {
       await runner.query(
         `UPDATE caregiver_profiles
-         SET verification_status = $2, rejection_message = $3, updated_at = NOW()
+         SET verification_status = $2, rejection_message = $3, rejected_at = NOW(), updated_at = NOW()
          WHERE id = $1`,
         [profileId, status, rejectionMessage],
       );

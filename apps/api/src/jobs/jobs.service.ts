@@ -719,13 +719,7 @@ export class JobsService {
       await this.jobApplicationsRepo.decide(applicationId, dto.status, adminId, client, dto.reason);
       if (isAccepting) {
         await this.jobsRepo.close(jobId, client);
-        await this.adminCaregiversRepo.updateStatus(
-          application.profile_id,
-          VerificationStatus.ASSIGNED,
-          null,
-          adminId,
-          client,
-        );
+        await this.profilesRepo.markAssignedUnlessPendingCall(application.profile_id, client);
       } else if (isUndoAccept) {
         // Reopens the job unless it was permanently cancelled by the patient.
         jobReopened = await this.jobsRepo.reopen(jobId, client);
@@ -734,13 +728,7 @@ export class JobsService {
         // no longer 'accepted' at this point — decide() ran above).
         remainingAccepted = await this.profilesRepo.countAcceptedWork(application.profile_id, client);
         if (remainingAccepted === 0) {
-          await this.adminCaregiversRepo.updateStatus(
-            application.profile_id,
-            VerificationStatus.AVAILABLE,
-            null,
-            adminId,
-            client,
-          );
+          await this.profilesRepo.markAvailable(application.profile_id, client);
         }
       }
     });

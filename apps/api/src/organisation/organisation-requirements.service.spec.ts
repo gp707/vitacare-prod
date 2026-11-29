@@ -48,7 +48,7 @@ describe('OrganisationRequirementsService', () => {
       hasNonRejectedApplicationForRequirement: jest.fn(),
       setAgreement: jest.fn(),
     };
-    caregiverProfilesRepo = { findByUserId: jest.fn(), findFullById: jest.fn(), markAvailable: jest.fn(), countAcceptedWork: jest.fn() };
+    caregiverProfilesRepo = { findByUserId: jest.fn(), findFullById: jest.fn(), markAvailable: jest.fn(), markAssignedUnlessPendingCall: jest.fn(), countAcceptedWork: jest.fn() };
     adminCaregiversRepo = { getDetailById: jest.fn(), updateStatus: jest.fn() };
     organisationProfilesRepo = { findByUserId: jest.fn(), findByUserIdWithPhone: jest.fn() };
     fcmService = { sendToAllCaregivers: jest.fn() };
@@ -592,7 +592,7 @@ describe('OrganisationRequirementsService', () => {
 
       expect(applicationsRepo.decide).toHaveBeenCalledWith('app-1', 'accepted', 'admin-1', {}, undefined);
       expect(requirementsRepo.close).not.toHaveBeenCalled();
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith('profile-1', 'assigned', null, 'admin-1', {});
+      expect(caregiverProfilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', {});
       expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
     });
 
@@ -604,7 +604,7 @@ describe('OrganisationRequirementsService', () => {
       await service.decideApplication('admin-1', 'req-1', 'app-1', { status: 'rejected' } as any, null);
 
       expect(requirementsRepo.reopen).not.toHaveBeenCalled();
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith('profile-1', 'available', null, 'admin-1', {});
+      expect(caregiverProfilesRepo.markAvailable).toHaveBeenCalledWith('profile-1', {});
     });
 
     it('rejecting one accepted application keeps the caregiver assigned while they still hold other accepted work', async () => {
@@ -663,7 +663,7 @@ describe('OrganisationRequirementsService', () => {
 
       expect(applicationsRepo.decide).toHaveBeenCalledWith('app-1', 'accepted', 'admin-1', {}, undefined);
       expect(requirementsRepo.close).not.toHaveBeenCalled();
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith('profile-1', 'assigned', null, 'admin-1', {});
+      expect(caregiverProfilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', {});
       expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
     });
 
@@ -702,7 +702,7 @@ describe('OrganisationRequirementsService', () => {
         );
 
         expect(applicationsRepo.decide).toHaveBeenCalledWith('app-1', 'accepted', 'admin-1', {}, undefined);
-        expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith('profile-1', 'assigned', null, 'admin-1', {});
+        expect(caregiverProfilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', {});
         expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
       },
     );

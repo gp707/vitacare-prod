@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/utils/document_source_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
@@ -260,14 +260,12 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Future<void> _pickAadhaar() async {
     Analytics.tap('caregiver', 'registration', 'upload_aadhaar');
-    final result = await FilePickerPlatform.instance.pickFiles();
-    if (result.isEmpty) return;
-    final picked = result.single;
-    final pickedBytes = await picked.readAsBytes();
+    final picked = await pickDocument(context);
+    if (picked == null) return;
     // Compressed first, then size-checked against the compressed bytes —
     // a high-res photo that's over the limit uncompressed can still
     // succeed once shrunk. Non-image files pass through untouched.
-    final compressed = await compressImageIfPossible(pickedBytes, picked.name);
+    final compressed = await compressImageIfPossible(picked.bytes, picked.name);
     if (_rejectIfTooLarge(compressed.bytes.length,
         maxBytes: photoAadhaarMaxSizeBytes,
         message: photoAadhaarTooLargeMessage)) {
@@ -282,11 +280,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Future<void> _pickQualificationDoc() async {
     Analytics.tap('caregiver', 'registration', 'upload_qualification');
-    final result = await FilePickerPlatform.instance.pickFiles();
-    if (result.isEmpty) return;
-    final picked = result.single;
-    final pickedBytes = await picked.readAsBytes();
-    final compressed = await compressImageIfPossible(pickedBytes, picked.name);
+    final picked = await pickDocument(context);
+    if (picked == null) return;
+    final compressed = await compressImageIfPossible(picked.bytes, picked.name);
     if (_rejectIfTooLarge(compressed.bytes.length)) return;
     setState(() {
       _qualificationDocBytes = compressed.bytes;
@@ -297,11 +293,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
 
   Future<void> _pickOtherDoc() async {
     Analytics.tap('caregiver', 'registration', 'upload_other_document');
-    final result = await FilePickerPlatform.instance.pickFiles();
-    if (result.isEmpty) return;
-    final picked = result.single;
-    final pickedBytes = await picked.readAsBytes();
-    final compressed = await compressImageIfPossible(pickedBytes, picked.name);
+    final picked = await pickDocument(context);
+    if (picked == null) return;
+    final compressed = await compressImageIfPossible(picked.bytes, picked.name);
     if (_rejectIfTooLarge(compressed.bytes.length)) return;
     setState(() {
       _otherDocs.add((name: compressed.filename, bytes: compressed.bytes));

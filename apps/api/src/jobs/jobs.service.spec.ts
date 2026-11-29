@@ -85,7 +85,7 @@ describe('JobsService', () => {
       update: jest.fn().mockResolvedValue(careReceiver),
       findById: jest.fn().mockResolvedValue(careReceiver),
     };
-    profilesRepo = { findByUserId: jest.fn(), markAvailable: jest.fn(), countAcceptedWork: jest.fn() };
+    profilesRepo = { findByUserId: jest.fn(), markAvailable: jest.fn(), markAssignedUnlessPendingCall: jest.fn(), countAcceptedWork: jest.fn() };
     adminCaregiversRepo = { getDetailById: jest.fn(), updateStatus: jest.fn() };
     usersRepo = { findById: jest.fn() };
     jobAdminNotesRepo = { findByJobId: jest.fn(), upsert: jest.fn() };
@@ -1115,13 +1115,7 @@ describe('JobsService', () => {
         undefined,
       );
       expect(jobsRepo.close).toHaveBeenCalledWith('job-1', expect.anything());
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith(
-        'profile-1',
-        'assigned',
-        null,
-        'admin-1',
-        expect.anything(),
-      );
+      expect(profilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', expect.anything());
       expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
       expect(auditService.log).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1201,13 +1195,7 @@ describe('JobsService', () => {
         undefined,
       );
       expect(jobsRepo.reopen).toHaveBeenCalledWith('job-1', expect.anything());
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith(
-        'profile-1',
-        'available',
-        null,
-        'admin-1',
-        expect.anything(),
-      );
+      expect(profilesRepo.markAvailable).toHaveBeenCalledWith('profile-1', expect.anything());
     });
 
     it('rejecting one accepted application keeps the caregiver assigned while they still hold other accepted work', async () => {
@@ -1257,13 +1245,7 @@ describe('JobsService', () => {
         undefined,
       );
       expect(jobsRepo.close).toHaveBeenCalledWith('job-1', expect.anything());
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith(
-        'profile-1',
-        'assigned',
-        null,
-        'admin-1',
-        expect.anything(),
-      );
+      expect(profilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', expect.anything());
       expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
     });
 
@@ -1289,13 +1271,7 @@ describe('JobsService', () => {
         undefined,
       );
       expect(jobsRepo.close).toHaveBeenCalledWith('job-1', expect.anything());
-      expect(adminCaregiversRepo.updateStatus).toHaveBeenCalledWith(
-        'profile-1',
-        'assigned',
-        null,
-        'admin-1',
-        expect.anything(),
-      );
+      expect(profilesRepo.markAssignedUnlessPendingCall).toHaveBeenCalledWith('profile-1', expect.anything());
       expect(result).toEqual({ message: 'Application updated', status: 'accepted' });
     });
 

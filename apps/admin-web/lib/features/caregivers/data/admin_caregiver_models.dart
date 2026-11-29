@@ -82,6 +82,12 @@ class AdminCaregiverListItem {
   final String verificationStatus;
   final String createdAt;
 
+  /// When an admin first/last approved them; set means they were approved before.
+  final String? verifiedAt;
+
+  /// When an admin last rejected them (cleared on approval); set while pending_call = resubmitted.
+  final String? rejectedAt;
+
   /// Admin's internal note (list endpoint only).
   final String? notes;
 
@@ -101,6 +107,8 @@ class AdminCaregiverListItem {
     this.highestQualification,
     required this.verificationStatus,
     required this.createdAt,
+    this.verifiedAt,
+    this.rejectedAt,
     this.notes,
     this.assignments,
   });
@@ -134,6 +142,8 @@ class AdminCaregiverListItem {
         highestQualification: json['highest_qualification'] as String?,
         verificationStatus: json['verification_status'] as String,
         createdAt: json['created_at'] as String,
+        verifiedAt: json['verified_at'] as String?,
+        rejectedAt: json['rejected_at'] as String?,
         notes: json['notes'] as String?,
         assignments: json['assignments'] is List
             ? (json['assignments'] as List)
@@ -185,6 +195,7 @@ class AdminCaregiverDetail {
   final List<CaregiverEngagement> engagements;
   final String createdAt;
   final String? verifiedAt;
+  final String? rejectedAt;
 
   const AdminCaregiverDetail({
     required this.userId,
@@ -212,6 +223,7 @@ class AdminCaregiverDetail {
     this.engagements = const [],
     required this.createdAt,
     this.verifiedAt,
+    this.rejectedAt,
   });
 
   factory AdminCaregiverDetail.fromJson(Map<String, dynamic> json) =>
@@ -246,6 +258,7 @@ class AdminCaregiverDetail {
             .toList(),
         createdAt: json['created_at'] as String,
         verifiedAt: json['verified_at'] as String?,
+        rejectedAt: json['rejected_at'] as String?,
       );
 }
 

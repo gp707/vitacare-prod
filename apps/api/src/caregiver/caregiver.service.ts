@@ -24,13 +24,6 @@ import { UploadDocumentDto } from './dto/upload-document.dto';
 import { UpdateFcmTokenDto } from './dto/update-fcm-token.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 
-// Identity-sensitive changes (phone, Aadhaar re-upload) send a caregiver
-// back to pending_call for re-review from these statuses. assigned is
-// deliberately excluded — this can't yank someone off an active job.
-// rejected is included here (not just available/unavailable)
-// so fixing the flagged identity document also auto-resubmits.
-const IDENTITY_SENSITIVE_REVIEW_STATUSES = ['available', 'unavailable', 'rejected'];
-
 @Injectable()
 export class CaregiverService {
   constructor(
@@ -208,7 +201,12 @@ export class CaregiverService {
       }
     });
 
-    const wasResubmitted = anyChanged && (await this.triggerResubmitIfRejected(profile));
+    // Qualification is review-worthy; age/languages only flag pending edits (unless rejected).
+    const wasResubmitted =
+      anyChanged &&
+      (after.highest_qualification !== undefined
+        ? await this.triggerReReview(profile)
+        : await this.triggerResubmitIfRejected(profile));
 
     if (anyChanged) {
       void this.emailService.sendToAdmin(
@@ -248,7 +246,7 @@ export class CaregiverService {
     if (existing) throw new AppException('AUTH_001');
 
     await this.usersRepo.updatePhone(userId, dto.phone);
-    const wasReReviewed = await this.triggerReReviewIfEligible(profile);
+    const wasReReviewed = await this.triggerReReview(profile);
 
     void this.emailService.sendToAdmin(
       'Caregiver phone number changed',
@@ -289,20 +287,18 @@ export class CaregiverService {
     return { message: 'Login code updated' };
   }
 
-  /** Re-sends a caregiver for review after an identity-sensitive change
-   *  (phone, Aadhaar), from any of the statuses where that's eligible.
-   *  Returns whether the reset actually happened, for the caller's
-   *  response/email wording. */
-  private async triggerReReviewIfEligible(profile: { id: string; verification_status: string }): Promise<boolean> {
-    if (!IDENTITY_SENSITIVE_REVIEW_STATUSES.includes(profile.verification_status)) return false;
+  /** A review-worthy change (qualification, phone, Aadhaar, qualification or other documents) sends her back to `pending_call` for admin
+   *  re-review, whatever her status — available, unavailable, assigned or rejected.
+   *  Jobs she already applied to or holds are untouched: the poster can still accept or
+   *  reject her there. While `pending_call` she cannot apply to anything new
+   *  (APPLY_ELIGIBLE_STATUSES). Returns whether the status actually changed. */
+  private async triggerReReview(profile: { id: string; verification_status: string }): Promise<boolean> {
     await this.profilesRepo.markForReReview(profile.id);
-    return true;
+    return profile.verification_status !== 'pending_call';
   }
 
-  /** Auto-resubmit: any edit at all while rejected sends the caregiver back
-   *  to pending_call — no separate "resubmit" action needed. Unlike
-   *  triggerReReviewIfEligible, this never fires for available/unavailable
-   *  (those only care about identity-sensitive changes). */
+  /** Selfie, age and language edits don't need a fresh review — only a rejected caregiver
+   *  is resubmitted by them (any edit fixes what was flagged). */
   private async triggerResubmitIfRejected(profile: { id: string; verification_status: string }): Promise<boolean> {
     if (profile.verification_status !== 'rejected') return false;
     await this.profilesRepo.markForReReview(profile.id);
@@ -342,7 +338,7 @@ export class CaregiverService {
       await this.uploadService.uploadFile(Config.STORAGE_BUCKET, path, file.buffer, file.mimetype);
       await this.profilesRepo.setQualificationDocumentUrl(profile.id, path);
       await this.documentsRepo.recordVersion(profile.id, 'qualification', path, userId, 'caregiver');
-      await this.triggerResubmitIfRejected(profile);
+      await this.triggerReReview(profile);
     } else if (dto.document_type === DocumentType.AADHAAR) {
       path = `${profile.id}/aadhaar_${Date.now()}${ext ? `.${ext}` : ''}`;
       await this.uploadService.uploadFile(Config.STORAGE_BUCKET, path, file.buffer, file.mimetype);
@@ -350,7 +346,7 @@ export class CaregiverService {
       await this.documentsRepo.recordVersion(profile.id, 'aadhaar', path, userId, 'caregiver');
       // Re-uploading Aadhaar on an already-verified profile is identity-
       // sensitive — send it back for review, same rule as phone changes.
-      await this.triggerReReviewIfEligible(profile);
+      await this.triggerReReview(profile);
     } else {
       const existing = await this.profilesRepo.getOtherDocumentUrls(profile.id);
       if (existing.length >= Validation.MAX_OTHER_DOCUMENTS) {
@@ -361,7 +357,7 @@ export class CaregiverService {
       await this.uploadService.uploadFile(Config.STORAGE_BUCKET, path, file.buffer, file.mimetype);
       await this.profilesRepo.appendOtherDocumentUrl(profile.id, path);
       await this.documentsRepo.recordVersion(profile.id, 'other', path, userId, 'caregiver', index);
-      await this.triggerResubmitIfRejected(profile);
+      await this.triggerReReview(profile);
     }
 
     return {

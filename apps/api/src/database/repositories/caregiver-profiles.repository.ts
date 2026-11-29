@@ -206,7 +206,20 @@ export class CaregiverProfilesRepository {
   async markAvailable(profileId: string, client?: PoolClient): Promise<void> {
     const runner: QueryRunner = client ?? this.db;
     await runner.query(
-      `UPDATE caregiver_profiles SET verification_status = 'available', updated_at = NOW() WHERE id = $1`,
+      `UPDATE caregiver_profiles SET verification_status = 'available', updated_at = NOW()
+       WHERE id = $1 AND verification_status <> 'pending_call'`,
+      [profileId],
+    );
+  }
+
+  /** A poster accepted this caregiver: mark her `assigned` — unless she is waiting for
+   *  admin re-review (`pending_call`), which an acceptance must never skip. Her
+   *  application still becomes `accepted`; only her profile status is left alone. */
+  async markAssignedUnlessPendingCall(profileId: string, client?: PoolClient): Promise<void> {
+    const runner: QueryRunner = client ?? this.db;
+    await runner.query(
+      `UPDATE caregiver_profiles SET verification_status = 'assigned', updated_at = NOW()
+       WHERE id = $1 AND verification_status <> 'pending_call'`,
       [profileId],
     );
   }

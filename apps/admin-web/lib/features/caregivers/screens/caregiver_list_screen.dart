@@ -206,7 +206,7 @@ class _CaregiverListScreenState extends ConsumerState<CaregiverListScreen> {
 
   /// The status badge; for an assigned caregiver, hovering shows who they are assigned to.
   Widget _statusCell(AdminCaregiverListItem item) {
-    final badge = VitaStatusBadge(status: item.verificationStatus);
+    final badge = VitaStatusBadge(status: item.verificationStatus, previouslyApproved: item.verifiedAt != null, previouslyRejected: item.rejectedAt != null);
     if (item.verificationStatus != 'assigned') return badge;
     return Tooltip(
       message: item.assignmentHoverText,
@@ -425,7 +425,7 @@ class _CaregiverListScreenState extends ConsumerState<CaregiverListScreen> {
                 ),
               ],
             ),
-            trailing: VitaStatusBadge(status: item.verificationStatus),
+            trailing: VitaStatusBadge(status: item.verificationStatus, previouslyApproved: item.verifiedAt != null, previouslyRejected: item.rejectedAt != null),
             fields: [
               VitaListCard.kv(
                   'ID', caregiverDisplayId(item.caregiverNumber) ?? '-'),

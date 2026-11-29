@@ -210,7 +210,7 @@ describe('CaregiverService', () => {
       ).rejects.toMatchObject({ code: 'PROFILE_019' });
     });
 
-    it('writes age/highest_qualification via editFields and flags has_pending_edits, without changing verification_status when not rejected', async () => {
+    it('writes age/highest_qualification via editFields and a qualification change sends an available caregiver back to pending_call', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         age: 28,
@@ -227,11 +227,11 @@ describe('CaregiverService', () => {
         age: 31,
         highest_qualification: 'anm_student_backlog',
       });
-      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
       expect(result).toEqual({
         message: 'Profile updated',
         has_pending_edits: true,
-        verification_status: 'available',
+        verification_status: 'pending_call',
       });
       expect(usersRepo.updateFullName).not.toHaveBeenCalled();
     });
@@ -291,7 +291,7 @@ describe('CaregiverService', () => {
       expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
     });
 
-    it('does not auto-resubmit an available caregiver (only rejected gets the any-edit auto-resubmit)', async () => {
+    it('an age edit does not re-review an available caregiver', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         age: 28,
@@ -423,10 +423,19 @@ describe('CaregiverService', () => {
       expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
-    it('re-uploading aadhaar on a pending_call profile does not touch status', async () => {
+    it('re-uploading aadhaar on a pending_call profile keeps it pending_call', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue(fullProfile); // pending_call
       await service.uploadDocument('user-1', { document_type: 'aadhaar' as any }, file);
-      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
+    });
+
+    it('re-uploading a document sends an ASSIGNED caregiver back to pending_call too', async () => {
+      profilesRepo.findFullByUserId.mockResolvedValue({
+        ...fullProfile,
+        verification_status: VerificationStatus.ASSIGNED,
+      });
+      await service.uploadDocument('user-1', { document_type: 'qualification' as any }, file);
+      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
     it('re-uploading aadhaar on a rejected profile auto-resubmits', async () => {
@@ -438,13 +447,13 @@ describe('CaregiverService', () => {
       expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
-    it('re-uploading qualification never triggers review for an available caregiver', async () => {
+    it('re-uploading qualification sends an available caregiver back to pending_call', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         verification_status: VerificationStatus.AVAILABLE,
       });
       await service.uploadDocument('user-1', { document_type: 'qualification' as any }, file);
-      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
     it('re-uploading qualification auto-resubmits a rejected caregiver', async () => {
@@ -499,13 +508,12 @@ describe('CaregiverService', () => {
       expect(result.verification_status).toBe('pending_call');
     });
 
-    it('updates the phone without touching status when pending_call', async () => {
+    it('keeps pending_call when the phone changes while already pending_call', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         verification_status: VerificationStatus.PENDING_CALL,
       });
       const result = await service.updatePhone('user-1', { phone: '+919999999999' });
-      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
       expect(result.verification_status).toBe('pending_call');
     });
   });

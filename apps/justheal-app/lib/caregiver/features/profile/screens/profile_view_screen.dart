@@ -1,9 +1,9 @@
 import 'package:nursenow_app/share/share_app_card.dart';
 import 'package:nursenow_app/share/share_messages.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/utils/document_source_picker.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
 import '../../../core/network/api_exception.dart';
@@ -215,14 +215,12 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
 
   Future<void> _pickAndUploadDocument(String documentType) async {
     Analytics.tap('caregiver', 'profile', 'upload_document');
-    final result = await FilePickerPlatform.instance.pickFiles();
-    if (result.isEmpty) return;
-    final picked = result.single;
-    final pickedBytes = await picked.readAsBytes();
+    final picked = await pickDocument(context);
+    if (picked == null) return;
     // Compressed first, then size-checked against the compressed bytes —
     // a high-res photo that's over the limit uncompressed can still
     // succeed once shrunk. Non-image files pass through untouched.
-    final compressed = await compressImageIfPossible(pickedBytes, picked.name);
+    final compressed = await compressImageIfPossible(picked.bytes, picked.name);
     final isAadhaar = documentType == DocumentType.aadhaar;
     if (_rejectIfTooLarge(
       compressed.bytes.length,

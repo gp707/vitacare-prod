@@ -456,25 +456,13 @@ export class OrganisationRequirementsService {
     await this.db.withTransaction(async (client) => {
       await this.applicationsRepo.decide(applicationId, dto.status, actorId, client, dto.reason);
       if (isAccepting) {
-        await this.adminCaregiversRepo.updateStatus(
-          application.profile_id,
-          VerificationStatus.ASSIGNED,
-          null,
-          actorId,
-          client,
-        );
+        await this.caregiverProfilesRepo.markAssignedUnlessPendingCall(application.profile_id, client);
       } else if (isUndoAccept) {
         // Only free the caregiver once no accepted job/requirement remains
         // (the one just rejected is no longer 'accepted' — decide() ran above).
         remainingAccepted = await this.caregiverProfilesRepo.countAcceptedWork(application.profile_id, client);
         if (remainingAccepted === 0) {
-          await this.adminCaregiversRepo.updateStatus(
-            application.profile_id,
-            VerificationStatus.AVAILABLE,
-            null,
-            actorId,
-            client,
-          );
+          await this.caregiverProfilesRepo.markAvailable(application.profile_id, client);
         }
       }
     });

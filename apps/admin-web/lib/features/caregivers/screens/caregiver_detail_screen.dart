@@ -394,7 +394,7 @@ class _CaregiverDetailScreenState extends ConsumerState<CaregiverDetailScreen> {
                     ],
                   ),
                 ),
-                VitaStatusBadge(status: detail.verificationStatus),
+                VitaStatusBadge(status: detail.verificationStatus, previouslyApproved: detail.verifiedAt != null, previouslyRejected: detail.rejectedAt != null),
                 const SizedBox(width: AppSpacing.md),
                 Text('Registered ${detail.createdAt.split('T').first}'),
               ],

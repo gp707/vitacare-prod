@@ -25,12 +25,30 @@ const Map<String, Color> _statusColors = {
 class VitaStatusBadge extends StatelessWidget {
   final String status;
 
-  const VitaStatusBadge({super.key, required this.status});
+  /// True for a caregiver an admin approved before, who is back in review after editing
+  /// (shown as "Approved - Pending Call" instead of plain "Pending Call").
+  final bool previouslyApproved;
+
+  /// True when an admin rejected them and they have resubmitted ("Rejected - Pending Call"); wins over
+  /// [previouslyApproved].
+  final bool previouslyRejected;
+
+  const VitaStatusBadge({
+    super.key,
+    required this.status,
+    this.previouslyApproved = false,
+    this.previouslyRejected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final color = _statusColors[status] ?? AppColors.textSecondary;
-    final label = _statusLabels[status] ?? status;
+    final inReview = status == VerificationStatus.pendingCall;
+    final label = inReview && previouslyRejected
+        ? 'Rejected - Pending Call'
+        : inReview && previouslyApproved
+            ? 'Approved - Pending Call'
+            : (_statusLabels[status] ?? status);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
