@@ -1,3 +1,4 @@
+import '../constants/enums.dart';
 import 'applicant_summary.dart';
 import 'care_receiver_model.dart';
 import 'feedback_model.dart';
@@ -162,6 +163,8 @@ class JobModel {
   final String? frequencyOfCare;
   final String? startTime;
   final String? endTime;
+  /// 1, 2, 4 or 8 — only for an ad-hoc duty, else null.
+  final int? adhocHours;
   /// Always set (backend NOT NULL).
   final String? startDate;
   final List<String> languages;
@@ -218,6 +221,7 @@ class JobModel {
     this.frequencyOfCare,
     this.startTime,
     this.endTime,
+    this.adhocHours,
     this.startDate,
     required this.languages,
     this.salaryAmount,
@@ -252,6 +256,7 @@ class JobModel {
         frequencyOfCare: json['frequency_of_care'] as String?,
         startTime: json['start_time'] as String?,
         endTime: json['end_time'] as String?,
+        adhocHours: (json['adhoc_hours'] as num?)?.toInt(),
         startDate: json['start_date'] as String?,
         languages: (json['languages'] as List).cast<String>(),
         salaryAmount: json['salary_amount'] as String?,
@@ -287,6 +292,10 @@ class JobModel {
   /// — always implies [status] is 'closed', but distinct from a plain
   /// close (filled) or an admin rejection ([rejectionReason] set).
   bool get isCancelled => cancelledAt != null;
+
+  /// "Hours care needed" as people read it: the shift's name, or for an ad-hoc visit
+  /// "AdHoc · 4 Hrs from 10:30 AM".
+  String get dutyLabel => dutyTypeLabel(dutyType, adhocHours: adhocHours, startTime: startTime);
 }
 
 /// Human-friendly display id for a job — "ADMIN-JOB-<n>" or "PAT-JOB-<n>"
@@ -407,4 +416,25 @@ class JobApplicationModel {
         overallRating: (json['overall_rating'] as num?)?.toDouble(),
         updatedAt: json['updated_at'] as String,
       );
+}
+
+/// "10:30" / "10:30:00" -> "10:30 AM"; null when it is not a time.
+String? formatClockTime(String? hhmm) {
+  if (hhmm == null || hhmm.length < 5) return null;
+  final h = int.tryParse(hhmm.substring(0, 2));
+  final m = int.tryParse(hhmm.substring(3, 5));
+  if (h == null || m == null) return null;
+  final hour12 = h % 12 == 0 ? 12 : h % 12;
+  return '$hour12:${m.toString().padLeft(2, '0')} ${h < 12 ? 'AM' : 'PM'}';
+}
+
+/// The display name of a duty type; an ad-hoc one also says how long and from when.
+String dutyTypeLabel(String dutyType, {int? adhocHours, String? startTime}) {
+  if (dutyType != DutyType.adhoc) return DutyType.displayNames[dutyType] ?? dutyType;
+  final time = formatClockTime(startTime);
+  final length = adhocHours == null ? null : '$adhocHours ${adhocHours == 1 ? 'Hr' : 'Hrs'}';
+  return [
+    'AdHoc',
+    if (length != null || time != null) [if (length != null) length, if (time != null) 'from $time'].join(' '),
+  ].join(' · ');
 }

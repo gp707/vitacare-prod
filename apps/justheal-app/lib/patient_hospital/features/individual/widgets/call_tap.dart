@@ -1,3 +1,4 @@
+import 'accepted_card_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -119,13 +120,13 @@ class PhoneContactRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.call, size: 15, color: onDark ? AppColors.success : AppColors.primary),
+                Icon(Icons.call, size: 15, color: onDark ? kAcceptedLink : AppColors.primary),
                 const SizedBox(width: AppSpacing.xs),
                 Flexible(
                   child: Text(phone,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: onDark ? AppColors.success : AppColors.primary, fontWeight: FontWeight.w600)),
+                          color: onDark ? kAcceptedLink : AppColors.primary, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -141,8 +142,8 @@ class PhoneContactRow extends StatelessWidget {
             height: 36,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: onDark ? Colors.white : const Color(0xFF25D366).withValues(alpha: 0.12),
-              border: Border.all(color: onDark ? Colors.white : const Color(0xFF25D366)),
+              color: onDark ? Colors.white : kAcceptedGreen.withValues(alpha: 0.45),
+              border: Border.all(color: onDark ? Colors.white : kAcceptedGreen),
               shape: BoxShape.circle,
             ),
             child: const WhatsAppGlyph(size: 24),
@@ -172,7 +173,7 @@ class WhatsAppGlyph extends StatelessWidget {
           CustomPaint(size: Size.square(size), painter: _BubblePainter()),
           Padding(
             padding: EdgeInsets.only(bottom: size * 0.04),
-            child: Icon(Icons.call, size: size * 0.55, color: Colors.white),
+            child: Icon(Icons.call, size: size * 0.55, color: AppColors.success),
           ),
         ],
       ),
@@ -183,7 +184,7 @@ class WhatsAppGlyph extends StatelessWidget {
 class _BubblePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF25D366);
+    final paint = Paint()..color = kAcceptedGreen;
     final r = size.width / 2;
     canvas.drawCircle(Offset(r, r), r * 0.92, paint);
     // the bubble's tail, bottom-left

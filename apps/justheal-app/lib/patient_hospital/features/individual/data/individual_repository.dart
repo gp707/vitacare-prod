@@ -74,6 +74,9 @@ class IndividualRepository {
     required String area,
     String? description,
     required String dutyType,
+    /// Only for an ad-hoc duty: its length in hours and the time of day it starts ("HH:MM").
+    int? adhocHours,
+    String? adhocTime,
     /// Patients are no longer asked for a start date; the API fills a placeholder on
     /// create and keeps the stored one on edit when this is null.
     String? startDate,
@@ -91,6 +94,8 @@ class IndividualRepository {
         'area': area,
         if (description != null && description.isNotEmpty) 'description': description,
         'duty_type': dutyType,
+        if (dutyType == 'adhoc' && adhocHours != null) 'adhoc_hours': adhocHours,
+        if (dutyType == 'adhoc' && adhocTime != null) 'adhoc_time': adhocTime,
         if (startDate != null) 'start_date': startDate,
         'care_duration': careDuration,
         'languages': languages,
@@ -119,6 +124,9 @@ class IndividualRepository {
     required String area,
     String? description,
     required String dutyType,
+    /// Only for an ad-hoc duty: its length in hours and the time of day it starts ("HH:MM").
+    int? adhocHours,
+    String? adhocTime,
     /// Patients are no longer asked for a start date; the API fills a placeholder on
     /// create and keeps the stored one on edit when this is null.
     String? startDate,
@@ -136,6 +144,8 @@ class IndividualRepository {
         'area': area,
         if (description != null && description.isNotEmpty) 'description': description,
         'duty_type': dutyType,
+        if (dutyType == 'adhoc' && adhocHours != null) 'adhoc_hours': adhocHours,
+        if (dutyType == 'adhoc' && adhocTime != null) 'adhoc_time': adhocTime,
         if (startDate != null) 'start_date': startDate,
         'care_duration': careDuration,
         'languages': languages,

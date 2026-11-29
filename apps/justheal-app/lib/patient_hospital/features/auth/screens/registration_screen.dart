@@ -1,3 +1,4 @@
+import '../../individual/widgets/adhoc_duty_fields.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -157,6 +158,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   String? _city;
   final _areaController = TextEditingController();
   String? _dutyType;
+  // Only used when AdHoc is picked under Hours Care Needed.
+  int? _adhocHours;
+  String? _adhocTime;
   String? _careDuration;
   // Defaults to "No Preference" — a real, deliberate choice, not an unset
   // field (see _noPreferenceLanguage above).
@@ -330,7 +334,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   bool get _isCityValid => _isOrganisation || _city != null;
   bool get _isAreaValid =>
       _isOrganisation || _areaController.text.trim().isNotEmpty;
-  bool get _isDutyTypeValid => _isOrganisation || _dutyType != null;
+  bool get _isDutyTypeValid =>
+      _isOrganisation ||
+      (_dutyType != null && (_dutyType != DutyType.adhoc || AdhocDutyFields.isComplete(_adhocHours, _adhocTime)));
   bool get _isCareDurationValid => _isOrganisation || _careDuration != null;
   bool get _isToiletAssistanceValid =>
       _isOrganisation || _toiletAssistance.isNotEmpty;
@@ -607,6 +613,8 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               city: _city!,
               area: _areaController.text.trim(),
               dutyType: _dutyType!,
+              adhocHours: _dutyType == DutyType.adhoc ? _adhocHours : null,
+              adhocTime: _dutyType == DutyType.adhoc ? _adhocTime : null,
               careDuration: _careDuration!,
               languages:
                   _languages.contains(_noPreferenceLanguage) ? [] : _languages,
@@ -1017,7 +1025,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                       prefixIcon: const Icon(Icons.access_time),
                       labelText: 'Hours Care Needed (Mandatory)',
                       border: const OutlineInputBorder(),
-                      errorText: _showValidationErrors && !_isDutyTypeValid
+                      errorText: _showValidationErrors && _dutyType == null
                           ? 'Please select duty hours'
                           : null,
                     ),
@@ -1032,6 +1040,14 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                 DutyRequirementsInfoButton(dutyType: _dutyType),
               ],
             ),
+            if (_dutyType == DutyType.adhoc)
+              AdhocDutyFields(
+                hours: _adhocHours,
+                time: _adhocTime,
+                showErrors: _showValidationErrors,
+                onHoursChanged: (h) => setState(() => _adhocHours = h),
+                onTimeChanged: (t) => setState(() => _adhocTime = t),
+              ),
             const SizedBox(height: AppSpacing.md),
             DropdownButtonFormField<String>(
               key: _careDurationKey,

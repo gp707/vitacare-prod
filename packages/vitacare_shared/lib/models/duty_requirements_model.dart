@@ -38,6 +38,8 @@ class DutyRequirementsModel {
         return dayDuty;
       case DutyType.nightDuty:
         return nightDuty;
+      case DutyType.adhoc:
+        return const []; // no standing list: an ad-hoc visit is arranged between the family and the nurse
       case DutyType.liveIn:
       default:
         return liveIn;

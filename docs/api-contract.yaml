@@ -270,6 +270,7 @@ components:
         - bsc_gnm_unregistered
         - anm_student_backlog
         - gda_non_nursing
+        - technician_mlt_others
         - only_schooling_none
 
     VerificationStatus:

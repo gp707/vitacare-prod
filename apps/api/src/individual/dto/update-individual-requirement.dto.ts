@@ -7,9 +7,10 @@ import {
   IsString,
   MaxLength,
   ValidateNested,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CareDuration, City, DutyType, FrequencyOfCare, Gender, Language, Religion } from '@vitacare/shared-constants';
+import { AdhocHours, CareDuration, City, DutyType, FrequencyOfCare, Gender, Language, Religion } from '@vitacare/shared-constants';
 import { CareReceiverDto } from '../../jobs/dto/create-job.dto';
 
 /** Same shape as CreateIndividualRequirementDto — every field, including
@@ -35,6 +36,15 @@ export class UpdateIndividualRequirementDto {
 
   @IsIn(Object.values(DutyType), { message: 'GEN_001' })
   duty_type!: DutyType;
+
+  /** Ad-hoc duty only: its length in hours (1, 2, 4 or 8) and the time of day it starts ("HH:MM"). */
+  @IsOptional()
+  @IsIn(AdhocHours, { message: 'GEN_001' })
+  adhoc_hours?: number;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'GEN_001' })
+  adhoc_time?: string;
 
   /** Patients are no longer asked for a start date. Create stores today's date as a
    *  placeholder (the column is NOT NULL); edit leaves the stored date alone when omitted.

@@ -1,3 +1,4 @@
+import 'accepted_card_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
@@ -208,7 +209,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
                 widget.existing != null
                     ? 'Change your stars or comment and save. They will see the new version.'
                     : 'Your feedback is about the whole time you worked together. It is shared only with them and the VitaCasa team. ${widget.canChangeLater ? 'You can change it later.' : 'It cannot be changed after you send it.'}',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: AppTypography.small),
+                style: TextStyle(color: kPageMutedText, fontSize: AppTypography.small),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(

@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
+import 'accepted_card_colors.dart';
 import 'applicant_timeline.dart';
 import 'call_tap.dart';
 
-/// The accepted caregiver card's green: the Rate Card green (`AppColors.success`) mixed about 36% toward
-/// white — a soft, light green with white text on it. It went lighter in steps on request; the lighter it
-/// gets the weaker white text reads (about 2.2:1 here), so going further would need dark text instead.
-const Color kAcceptedGreen = Color(0xFF5CC583);
+export 'accepted_card_colors.dart' show kAcceptedGreen;
 
 /// One accepted caregiver at a glance, on the patient's requirement screen: who they
 /// are and what was agreed with them (their own salary and start date). A patient can
@@ -74,7 +72,7 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        // A solid, slightly lightened green with white text on it.
+        // A solid, slightly lightened green with black text on it.
         color: kAcceptedGreen,
         border: Border.all(color: AppColors.success, width: 1.5),
         borderRadius: BorderRadius.circular(AppSpacing.md),
@@ -108,25 +106,25 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: AppTypography.subtitle,
-                                color: Colors.white,
+                                color: kOnAcceptedText,
                                 decoration: TextDecoration.underline,
-                                decorationColor: Colors.white70,
+                                decorationColor: kOnAcceptedMuted,
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        const Icon(Icons.check_circle, color: Colors.white, size: 16),
+                        const Icon(Icons.check_circle, color: kOnAcceptedText, size: 16),
                       ],
                     ),
-                    const Text('Accepted', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: AppTypography.small)),
+                    const Text('Accepted', style: TextStyle(color: kOnAcceptedText, fontWeight: FontWeight.w600, fontSize: AppTypography.small)),
                   ],
                 ),
               ),
               Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
                 key: Key('caregiver-card-chevron-${widget.application.id}'),
-                color: Colors.white,
+                color: kOnAcceptedText,
                 size: 28,
               ),
             ],
@@ -136,29 +134,27 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
           const SizedBox(height: AppSpacing.sm),
           PhoneContactRow(phone: widget.application.phone, name: widget.application.fullName, onDark: true),
           const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1, color: Colors.white38),
+          const Divider(height: 1, color: kOnAcceptedFaint),
           const SizedBox(height: AppSpacing.md),
 
           // ── Their own salary ──
           if (hasAgreement) ...[
-            // Label, amount and start date at full size: they wrap onto a second line on a narrow phone
-            // rather than shrinking (a scaled-down line read as very small next to the rest of the card).
-            Wrap(
+            // The agreed salary and the start date are two lines in exactly the same style (size, weight, colour),
+            // at full size (never scaled down to fit one line).
+            Column(
               key: Key('card-agreement-line-${widget.application.id}'),
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.md,
-              runSpacing: 2,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Agreed salary:', style: TextStyle(color: Colors.white70, fontSize: AppTypography.subtitle)),
                 Text(
-                  '₹${formatRupees(salary)} per $unitWord',
+                  'Agreed salary: ₹${formatRupees(salary)} per $unitWord',
                   key: Key('card-salary-${widget.application.id}'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: AppTypography.subtitle, color: Colors.white),
+                  style: const TextStyle(color: kOnAcceptedText, fontSize: AppTypography.subtitle),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   'Starts ${formatLongDate(startDate)}',
                   key: Key('card-start-${widget.application.id}'),
-                  style: const TextStyle(color: Colors.white, fontSize: AppTypography.subtitle),
+                  style: const TextStyle(color: kOnAcceptedText, fontSize: AppTypography.subtitle),
                 ),
               ],
             ),
@@ -178,7 +174,7 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
                   const Text('Salary not set yet', style: TextStyle(fontWeight: FontWeight.bold)),
                   const Text(
                     'Agree the salary and start date with this caregiver, then enter them here.',
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: AppTypography.small),
+                    style: TextStyle(color: kPageMutedText, fontSize: AppTypography.small),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   FilledButton.icon(
@@ -206,8 +202,8 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
                   key: Key('card-edit-agreement-${widget.application.id}'),
                   style: const ButtonStyle(
                     minimumSize: WidgetStatePropertyAll(Size.fromHeight(44)),
-                    foregroundColor: WidgetStatePropertyAll(Colors.white),
-                    side: WidgetStatePropertyAll(BorderSide(color: Colors.white)),
+                    foregroundColor: WidgetStatePropertyAll(kAcceptedLink),
+                    side: WidgetStatePropertyAll(BorderSide(color: kAcceptedLink)),
                   ),
                   onPressed: widget.onAddAgreement,
                   icon: const Icon(Icons.edit_outlined, size: 18),
@@ -229,8 +225,8 @@ class _CaregiverSummaryCardState extends State<CaregiverSummaryCard> {
                   style: const ButtonStyle(
                     visualDensity: VisualDensity.compact,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    foregroundColor: WidgetStatePropertyAll(Colors.white),
-                    side: WidgetStatePropertyAll(BorderSide(color: Colors.white)),
+                    foregroundColor: WidgetStatePropertyAll(kAcceptedLink),
+                    side: WidgetStatePropertyAll(BorderSide(color: kAcceptedLink)),
                   ),
                   icon: const Icon(Icons.person_outline, size: 14),
                   label: const Text('View Profile'),

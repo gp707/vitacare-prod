@@ -84,7 +84,7 @@ JobsReportEntry jobReportEntry(JobModel job) {
         ]),
         ReportSection('Job and pay', [
           ReportField('Salary', _salary(job)),
-          ReportField('Hours care needed', _label(DutyType.displayNames, job.dutyType)),
+          ReportField('Hours care needed', job.dutyLabel),
           ReportField('Care needed for', _label(CareDuration.displayNames, job.careDuration)),
           ReportField('Posted', _date(job.postedAt)),
         ]),

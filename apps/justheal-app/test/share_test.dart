@@ -147,14 +147,6 @@ void main() {
       expect(shared, isEmpty);
     });
 
-    testWidgets('More opens the general share sheet with the same message', (tester) async {
-      await pump(tester, audience: ShareAudience.individual);
-      await tester.tap(find.byKey(const Key('share-app-more')));
-      await tester.pump();
-      expect(shared.single, appInviteMessage(ShareAudience.individual));
-      expect(opened, isEmpty);
-    });
-
     testWidgets('if WhatsApp cannot be opened it falls back to the share sheet', (tester) async {
       await pump(tester, launcher: (uri) async => false);
       await tester.tap(find.byKey(const Key('share-app-whatsapp')));
@@ -170,21 +162,21 @@ void main() {
     });
 
     testWidgets('if nothing can share, a message is shown instead of failing silently', (tester) async {
-      await pump(tester, sheet: (text) async => throw Exception('no share'));
-      await tester.tap(find.byKey(const Key('share-app-more')));
+      await pump(tester, launcher: (uri) async => false, sheet: (text) async => throw Exception('no share'));
+      await tester.tap(find.byKey(const Key('share-app-whatsapp')));
       await tester.pump();
       expect(find.text('Could not open sharing. Please try again.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
     });
 
-    testWidgets('the card is just the question and the two buttons, in both the full and the compact version', (tester) async {
+    testWidgets('the card is just the question and the WhatsApp button, in both the full and the compact version', (tester) async {
       for (final compact in [false, true]) {
         await pump(tester, compact: compact);
         expect(find.text('Share JustHeal with them. It takes two taps.'), findsNothing);
         expect(find.textContaining('two taps'), findsNothing);
         expect(find.byKey(const Key('share-app-headline')), findsOneWidget);
         expect(find.byKey(const Key('share-app-whatsapp')), findsOneWidget);
-        expect(find.byKey(const Key('share-app-more')), findsOneWidget);
+        expect(find.byKey(const Key('share-app-more')), findsNothing);
       }
     });
   });

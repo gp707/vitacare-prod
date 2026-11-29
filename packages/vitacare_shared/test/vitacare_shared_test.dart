@@ -2,6 +2,7 @@ import 'package:test/test.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 
 void main() {
+  _dutyLabelTests();
   group('Validators', () {
     test('accepts a valid +91 mobile number', () {
       expect(Validators.isValidPhone('+919876543210'), isTrue);
@@ -362,3 +363,18 @@ void main() {
     });
   });
 }
+
+void _dutyLabelTests() {
+  group('dutyTypeLabel', () {
+    test('fixed shifts use their own names', () {
+      expect(dutyTypeLabel('day_duty'), '12Hrs Day Shift (8am to 8pm)');
+    });
+    test('ad-hoc says how long and from when', () {
+      expect(dutyTypeLabel('adhoc', adhocHours: 4, startTime: '10:30:00'), 'AdHoc · 4 Hrs from 10:30 AM');
+      expect(dutyTypeLabel('adhoc', adhocHours: 1, startTime: '17:00'), 'AdHoc · 1 Hr from 5:00 PM');
+      expect(dutyTypeLabel('adhoc', adhocHours: 8, startTime: '00:05'), 'AdHoc · 8 Hrs from 12:05 AM');
+      expect(dutyTypeLabel('adhoc'), 'AdHoc');
+    });
+  });
+}
+

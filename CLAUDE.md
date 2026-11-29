@@ -820,6 +820,7 @@ location) that didn't fit the Individual/admin jobs-table model.
 - **Patient card menu (2026-11-22):** **Hide Job for New Applications** is offered only while the job is live or in review; a closed job (accepted caregiver, or already hidden) shows only **Unhide and Make it Live**; an admin-rejected one shows a disabled Hide. UI-only: the server still accepts the cancel call on a closed job.
 - **Patient flow changes (2026-11-22):** (1) the accepted caregiver card starts **unfolded when newly accepted** (within the last 24 h, by `acceptedAt`) **or while salary or start date is not entered, or until today is past the agreed start date**; otherwise it starts folded (tap the header to open). (2) **Feedback moved off the card onto the caregiver's profile page**: `CaregiverProfileViewScreen` takes an optional `feedbackBuilder`; the patient flow passes `ProfileFeedback` (`individual/widgets/profile_feedback.dart`), where the patient writes, views and edits their own feedback about that caregiver (before the work starts it says "You can leave feedback once the work has started."). Organisations pass no builder, so they see none. (3) **Edit this job** is the first item in the card's three-dots menu (no separate button); it unfolds Patient Details and Care Preferences together and scrolls to them.
 - **Agreed salary / start date text is full size on the patient screen (2026-11-22):** on the accepted caregiver card the "Agreed salary: ₹X per day · Starts <date>" line is a `Wrap` at the normal 16 pt (it used to sit in a `FittedBox` that shrank it on a phone), and on a candidate tile the "Starts <date>" line is the same size as the salary line above it (was 12 pt).
+- **Accepted caregiver card uses black text (2026-11-22, trial):** white on the light green read poorly, so the card's text, check, chevron, buttons and activity log are black (`kOnAcceptedText/Muted/Faint` in `individual/widgets/accepted_card_colors.dart`; the phone/WhatsApp pills stay white, Reject stays white-on-red). **To roll back, change those three constants back to white/white70/white38** — nothing else needs touching.
 - **Organisation requirement edit lock (JOB_014) — unlocks when every candidate is rejected (2026-11-22).** `OrganisationRequirementsService.editRequirement` refuses only while some application is NOT `rejected`
   (applied, accepted or completed — `hasNonRejectedApplicationForRequirement`); with no applicants, or all of them rejected, the organisation can edit again. It used to lock on ANY application ever. The app mirrors it
   (`_hasAnyApplication` in `requirements_posted_screen.dart`). Applicant tile layout (same session): name on row 1 (tap = profile, with the status beside it), phone + WhatsApp on row 2, no picture/star arc (rating lives on the profile).
@@ -1637,7 +1638,7 @@ Anyone with the app can invite others in two taps. No backend, no database, no a
 - **Where it appears:** a full `ShareAppCard` on each Profile screen (caregiver: top of the profile; patient/organisation: below the PIN); a compact one on caregiver My Jobs ->
   Selected once they hold a job, and on the patient's Requirement Posted screen once someone has applied; a **Share this job on WhatsApp** link on caregiver job cards in the
   browse list only (`JobDetailCard(showShare: true)`); and after sending feedback the thank-you snackbar has a "Share JustHeal" action. Taps are counted by `Analytics.tap`
-  (`share_app_whatsapp`, `share_app_more`, `share_job_whatsapp`, `share_app_after_feedback`, `*_fallback`).
+  (`share_app_whatsapp`, `share_job_whatsapp`, `share_app_after_feedback`, `*_fallback`).
 - **Not built:** short link on our own domain (+ iOS/App Store redirect and a WhatsApp preview card), per-person referral codes and an admin "who brought whom" view, QR code, rewards.
 
 ## Support Tickets ("Forgot PIN")
@@ -1964,7 +1965,7 @@ hindu, muslim, christian, others
 bangalore, mumbai, hyderabad, chennai, pune, delhi, gurgaon
 
 ### Qualifications
-rn_above_2_years ("Registered Nurse above 2 years of experience"), rn_below_2_years ("Registered Nurse below 2 years experience"), registered_recently ("Registered Recently"), bsc_gnm_unregistered ("BSC / GNM Completed - Unregistered"), anm_student_backlog ("ANM/Nursing Student/ Backlog"), gda_non_nursing ("GDA" — key kept from when it was "GDA / Non Nursing"), only_schooling_none ("Only Schooling/None")
+rn_above_2_years ("Registered Nurse above 2 years of experience"), rn_below_2_years ("Registered Nurse below 2 years experience"), registered_recently ("Registered Recently"), bsc_gnm_unregistered ("BSC / GNM Completed - Unregistered"), anm_student_backlog ("ANM/Nursing Student/ Backlog"), gda_non_nursing ("GDA" — key kept from when it was "GDA / Non Nursing"), technician_mlt_others ("Technicians (MLT and Others)"), only_schooling_none ("Only Schooling/None")
 
 ### Gender
 male, female, other
@@ -2003,6 +2004,8 @@ is entirely shift-specific. **This content is static, hardcoded client-side, and
 admin-editable** — unlike Rate Card/Scope of Work, there's no backend model or admin screen behind
 it, since it wasn't requested and the content is fixed operational policy, not care-need guidance.
 NurseNow-Individual-specific — not shown on admin-web's job form or Organisation's posting screen.
+
+**Ad-hoc visit (migration 102 — written and validated in a rolled-back transaction, NOT yet applied; apply it BEFORE deploying this backend).** A fourth duty type, `adhoc` ("AdHoc (1Hrs/2Hrs/4Hrs/8Hrs)"), offered to **patients** next to the 12/24-hour shifts (registration form and the requirement card's edit form). Picking it reveals `AdhocDutyFields` (`individual/widgets/adhoc_duty_fields.dart`): **how many hours** (1, 2, 4 or 8 — `DutyType.adhocHours`, `AdhocHours` in shared-constants) and the **time of day** it starts (a time picker); both mandatory, highlighted red until chosen. The API takes `adhoc_hours` and `adhoc_time` ("HH:MM") on the individual create/update DTOs (and admin `CreateJobDto`); `resolveDutyTimes()` (`jobs.service.ts`) stores the chosen time in `jobs.start_time`, start + hours in `jobs.end_time` (wraps past midnight) and the length in the new `jobs.adhoc_hours` (DB CHECKs: adhoc needs hours and a start time; any other duty type has no hours). An edit that omits them (admin-web) keeps the stored values. `JobModel.dutyLabel` / `dutyTypeLabel()` read "AdHoc · 4 Hrs from 10:30 AM" on the caregiver job card, share message and admin-web. The "What You Provide"/duty-requirements info (the three standing lists) is hidden/disabled for an ad-hoc visit. admin-web's job form does not offer AdHoc for new admin jobs (only keeps it on an existing one). `adhoc_hours`/`start_time` changes notify applicants (`JOB_APPLICANT_FIELDS`). Duty-start reminders are unaffected (patient jobs have no real start date).
 
 ### Frequency of Care
 Required single-select on a job, alongside Duty Type/Hours Care Needed: `daily` ("Daily"), `monthly` ("Monthly"). Visible to caregivers on the job card same as every other requirement field.
@@ -2096,3 +2099,5 @@ blood_pressure, blood_sugar, oxygen_spo2, temperature, pulse, other
 ## Sync Rule
 
 Enums and validation constants exist in BOTH `packages/shared-constants` (TypeScript) and `packages/vitacare_shared` (Dart). When modifying an enum or constant, update BOTH packages in the same commit.
+
+- **Change 1 — green text on the job requirement page (2026-11-23, user-labelled "1"; "roll back 1" = set `kGreenTextChange1 = false` in `individual/widgets/accepted_card_colors.dart`).** Default text on `JobsPostedScreen`'s body is dark green (`kGreenText`, `DefaultTextStyle.merge`), grey/near-black texts there use `kPageText`/`kPageMutedText`, and the accepted card's text/activity log use dark green (`kOnAccepted*`). Untouched on purpose: the app bar (A+, Rate Card, Help, bell), Reject, Accept / Accept Anyway, the job status pill colours, red/amber warning texts, and the blue links (phone, View Profile, Edit salary, Show Activity Log).

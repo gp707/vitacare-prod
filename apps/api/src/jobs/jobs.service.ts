@@ -3,6 +3,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { JOB_APPLICANT_FIELDS, changedAny, jobDisplayId } from '../notifications/notification-templates';
 import { Injectable } from '@nestjs/common';
 import {
+  AdhocHours,
   AuditAction,
   CaregiverCloseReason,
   City,
@@ -41,6 +42,7 @@ const DUTY_TYPE_LABELS: Record<DutyType, string> = {
   [DutyType.DAY_DUTY]: 'Day Duty',
   [DutyType.NIGHT_DUTY]: 'Night Duty',
   [DutyType.LIVE_IN]: 'Live-In Care',
+  [DutyType.ADHOC]: 'Ad-hoc Visit',
 };
 
 // Duty Type is one of exactly 3 fixed shifts — the shift's start/end time
@@ -52,7 +54,33 @@ export const DUTY_TYPE_TIMES: Record<DutyType, { start: string | null; end: stri
   [DutyType.DAY_DUTY]: { start: '08:00', end: '20:00' },
   [DutyType.NIGHT_DUTY]: { start: '20:00', end: '08:00' },
   [DutyType.LIVE_IN]: { start: null, end: null },
+  // Ad-hoc: the patient picks the time of day and the length, see resolveDutyTimes.
+  [DutyType.ADHOC]: { start: null, end: null },
 };
+
+/** Start/end time and ad-hoc length for a posting. Fixed shifts come from DUTY_TYPE_TIMES; an ad-hoc duty needs
+ *  `adhoc_hours` (1, 2, 4 or 8) and `adhoc_time` ("HH:MM"), its end being start + hours (past midnight wraps).
+ *  `fallback` (the job's stored values) lets an edit that does not mention them, e.g. from admin-web, keep them. */
+export function resolveDutyTimes(
+  dutyType: DutyType,
+  adhocHours?: number | null,
+  adhocTime?: string | null,
+  fallback?: { adhoc_hours: number | null; start_time: string | null } | null,
+): { start: string | null; end: string | null; adhoc_hours: number | null } {
+  if (dutyType !== DutyType.ADHOC) {
+    const { start, end } = DUTY_TYPE_TIMES[dutyType];
+    return { start, end, adhoc_hours: null };
+  }
+  const hours = adhocHours ?? fallback?.adhoc_hours ?? null;
+  const time = adhocTime ?? fallback?.start_time?.slice(0, 5) ?? null;
+  if (!hours || !(AdhocHours as readonly number[]).includes(hours) || !time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    throw new AppException('GEN_001', 'An ad-hoc duty needs its length (1, 2, 4 or 8 hours) and a time of day.');
+  }
+  const startMinutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const endMinutes = (startMinutes + hours * 60) % (24 * 60);
+  const end = `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`;
+  return { start: time, end, adhoc_hours: hours };
+}
 
 const CITY_LABELS: Record<City, string> = {
   [City.BANGALORE]: 'Bangalore',
@@ -121,7 +149,7 @@ export class JobsService {
         applyCareReceiverDefaults(dto.care_receiver),
         client,
       );
-      const { start, end } = DUTY_TYPE_TIMES[dto.duty_type];
+      const { start, end, adhoc_hours } = resolveDutyTimes(dto.duty_type, dto.adhoc_hours, dto.adhoc_time);
       return this.jobsRepo.create(
         {
           care_receiver_id: careReceiver.id,
@@ -132,6 +160,7 @@ export class JobsService {
           frequency_of_care: dto.frequency_of_care,
           start_time: start,
           end_time: end,
+          adhoc_hours,
           start_date: dto.start_date ?? new Date().toISOString().slice(0, 10),
           languages: dto.languages,
           salary_amount: dto.salary_amount,
@@ -275,7 +304,7 @@ export class JobsService {
     if (!existing) throw new AppException('GEN_002');
 
     const shouldActivate = existing.status === 'closed' || existing.status === 'pending_review';
-    const { start, end } = DUTY_TYPE_TIMES[dto.duty_type];
+    const { start, end, adhoc_hours } = resolveDutyTimes(dto.duty_type, dto.adhoc_hours, dto.adhoc_time, existing);
 
     const job = await this.db.withTransaction(async (client) => {
       await this.careReceiversRepo.update(
@@ -293,6 +322,7 @@ export class JobsService {
           frequency_of_care: dto.frequency_of_care,
           start_time: start,
           end_time: end,
+          adhoc_hours,
           start_date: dto.start_date ?? existing.start_date,
           languages: dto.languages,
           salary_amount: dto.salary_amount,

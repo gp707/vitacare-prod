@@ -407,7 +407,7 @@ class _JobHeaderContent extends ConsumerWidget {
           children: [
             IconField(
                 icon: Icons.access_time,
-                text: DutyType.displayNames[job.dutyType] ?? job.dutyType),
+                text: job.dutyLabel),
             // Only ever set on a NurseNow individual's own posting — null
             // for an admin-posted job, so this tag doesn't show there. The
             // info icon opens the exact same DutyRequirementsDialog as the
@@ -424,6 +424,8 @@ class _JobHeaderContent extends ConsumerWidget {
                         job.careDuration!,
                   ),
                   const SizedBox(width: 2),
+                  // No standing list of what to arrange for an ad-hoc visit, so no info icon.
+                  if (job.dutyType != DutyType.adhoc)
                   InkWell(
                     borderRadius: BorderRadius.circular(AppSpacing.sm),
                     onTap: () => showDialog(
@@ -483,6 +485,7 @@ class _JobHeaderContent extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.md),
             ],
+            if (job.dutyType != DutyType.adhoc)
             Expanded(
               child: _FieldLine(
                 value: 'What You Get',

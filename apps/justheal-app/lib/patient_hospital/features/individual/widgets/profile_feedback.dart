@@ -1,3 +1,4 @@
+import 'accepted_card_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
@@ -45,7 +46,7 @@ class _ProfileFeedbackState extends ConsumerState<ProfileFeedback> {
       return const Text(
         'You can leave feedback once the work has started.',
         key: Key('feedback-not-yet'),
-        style: TextStyle(color: AppColors.textSecondary, fontSize: AppTypography.small),
+        style: TextStyle(color: kPageMutedText, fontSize: AppTypography.small),
         textAlign: TextAlign.center,
       );
     }

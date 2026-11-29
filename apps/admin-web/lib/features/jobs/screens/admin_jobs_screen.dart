@@ -1420,7 +1420,7 @@ class _JobRow extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                '${DutyType.displayNames[job.dutyType] ?? job.dutyType} · '
+                '${job.dutyLabel} · '
                 '${City.displayNames[job.city] ?? job.city}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
@@ -2366,7 +2366,12 @@ class _JobFormDialogState extends ConsumerState<_JobFormDialog> {
               labelText: 'Hours Care Needed (Mandatory)',
               errorText: _showValidationErrors && !_isDutyTypeValid ? 'Please select duty hours' : null,
             ),
-            items: DutyType.all.map((d) => DropdownMenuItem(value: d, child: Text(DutyType.displayNames[d] ?? d))).toList(),
+            // AdHoc visits are booked by patients (they pick the hours and time of day); admin can keep one that
+            // exists (its hours and time are left as they are) but does not create new ones here.
+            items: DutyType.all
+                .where((d) => d != DutyType.adhoc || _dutyType == DutyType.adhoc)
+                .map((d) => DropdownMenuItem(value: d, child: Text(DutyType.displayNames[d] ?? d)))
+                .toList(),
             onChanged: (value) => setState(() => _dutyType = value),
           ),
         ),

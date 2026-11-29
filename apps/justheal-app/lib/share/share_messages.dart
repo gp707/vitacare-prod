@@ -31,7 +31,7 @@ String appInviteMessage(ShareAudience audience) {
 /// shows every caregiver in a city and shift, and the salary when it is a plain number —
 /// never an address, name or phone number.
 String jobShareMessage(JobModel job) {
-  final duty = DutyType.displayNames[job.dutyType] ?? job.dutyType;
+  final duty = job.dutyLabel;
   final city = City.displayNames[job.city] ?? job.city;
   final salary = job.salaryAmount;
   final plainSalary = salary != null && RegExp(r'^\d{1,7}$').hasMatch(salary.trim());

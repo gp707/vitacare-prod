@@ -22,6 +22,8 @@ import '../widgets/section_box.dart';
 import 'package:nursenow_app/analytics/analytics.dart';
 import 'package:nursenow_app/share/share_app_card.dart';
 import 'package:nursenow_app/share/share_messages.dart';
+import '../widgets/adhoc_duty_fields.dart';
+import '../widgets/accepted_card_colors.dart';
 
 // A UI-only sentinel — never sent to the backend as-is. Mutually exclusive
 // with every real language: picking a real language drops this, picking
@@ -343,7 +345,10 @@ class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
       ),
       backgroundColor: AppColors.background,
       bottomNavigationBar: const NurseNowBottomNav(currentIndex: 1),
-      body: SafeArea(
+      // Change 1: default text on this page is dark green (explicit colours, buttons and the app bar are untouched).
+      body: DefaultTextStyle.merge(
+        style: kGreenTextChange1 ? const TextStyle(color: kGreenText) : const TextStyle(),
+        child: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: _loading
@@ -360,7 +365,7 @@ class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
                         child: Text(
                           "You don't have any requirements posted yet.",
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style: TextStyle(color: kPageMutedText),
                         ),
                       )
                     else
@@ -379,6 +384,7 @@ class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
                       ),
                   ],
                 ),
+        ),
         ),
       ),
     );
@@ -437,6 +443,9 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
   String? _city;
   final _areaController = TextEditingController();
   String? _dutyType;
+  // Only used when AdHoc is picked under Hours Care Needed.
+  int? _adhocHours;
+  String? _adhocTime;
   String? _careDuration;
   final List<String> _languages = [_noPreferenceLanguage];
   String? _preferredGender;
@@ -535,6 +544,8 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
     _city = job.city;
     _areaController.text = job.area ?? '';
     _dutyType = job.dutyType;
+    _adhocHours = job.adhocHours;
+    _adhocTime = (job.startTime != null && job.startTime!.length >= 5) ? job.startTime!.substring(0, 5) : null;
     _careDuration = job.careDuration;
     if (job.languages.isNotEmpty) {
       _languages
@@ -621,9 +632,21 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
         _refreshSuggestedSalary();
       });
 
-  bool get _isDutyTypeDirty => _dutyType != widget.requirement.dutyType;
+  String? get _savedAdhocTime {
+    final t = widget.requirement.startTime;
+    return (t != null && t.length >= 5) ? t.substring(0, 5) : null;
+  }
 
-  void _revertDutyType() => setState(() => _dutyType = widget.requirement.dutyType);
+  bool get _isDutyTypeDirty =>
+      _dutyType != widget.requirement.dutyType ||
+      (_dutyType == DutyType.adhoc &&
+          (_adhocHours != widget.requirement.adhocHours || _adhocTime != _savedAdhocTime));
+
+  void _revertDutyType() => setState(() {
+        _dutyType = widget.requirement.dutyType;
+        _adhocHours = widget.requirement.adhocHours;
+        _adhocTime = _savedAdhocTime;
+      });
 
   bool get _isCareDurationDirty => _careDuration != widget.requirement.careDuration;
 
@@ -786,7 +809,8 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
   bool get _isWeightValid => _weightKg != null && _weightKg! >= 1 && _weightKg! <= 300;
   bool get _isCityValid => _city != null;
   bool get _isAreaValid => _areaController.text.trim().isNotEmpty;
-  bool get _isDutyTypeValid => _dutyType != null;
+  bool get _isDutyTypeValid =>
+      _dutyType != null && (_dutyType != DutyType.adhoc || AdhocDutyFields.isComplete(_adhocHours, _adhocTime));
   bool get _isCareDurationValid => _careDuration != null;
   bool get _isToiletAssistanceValid => _toiletAssistance.isNotEmpty;
   bool get _isFeedingTypeValid => _feedingType != null;
@@ -950,6 +974,8 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
             city: _city!,
             area: _areaController.text.trim(),
             dutyType: _dutyType!,
+            adhocHours: _dutyType == DutyType.adhoc ? _adhocHours : null,
+            adhocTime: _dutyType == DutyType.adhoc ? _adhocTime : null,
             careDuration: _careDuration!,
             languages: _languages.contains(_noPreferenceLanguage) ? [] : _languages,
             preferredGender: _effectivePreferredGender,
@@ -1172,6 +1198,8 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                 ),
                 const SizedBox(width: AppSpacing.md),
               ],
+              // An ad-hoc visit has no standing list of what the family arranges.
+              if ((_dutyType ?? requirement.dutyType) != DutyType.adhoc)
               Expanded(
                 child: _FieldLine(
                   value: 'What You Provide',
@@ -1378,7 +1406,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                                 prefixIcon: const Icon(Icons.access_time),
                                 labelText: 'Hours Care Needed (Mandatory)',
                                 border: const OutlineInputBorder(),
-                                errorText: _showValidationErrors && !_isDutyTypeValid ? 'Please select duty hours' : null,
+                                errorText: _showValidationErrors && _dutyType == null ? 'Please select duty hours' : null,
                                 suffixIcon: _fieldControls('dutyType', _isDutyTypeDirty, _revertDutyType),
                               ),
                               items: DutyType.all
@@ -1390,6 +1418,14 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                           DutyRequirementsInfoButton(dutyType: _dutyType),
                         ],
                       ),
+                      if (_dutyType == DutyType.adhoc)
+                        AdhocDutyFields(
+                          hours: _adhocHours,
+                          time: _adhocTime,
+                          showErrors: _showValidationErrors,
+                          onHoursChanged: (h) => setState(() => _adhocHours = h),
+                          onTimeChanged: (t) => setState(() => _adhocTime = t),
+                        ),
                       const SizedBox(height: AppSpacing.md),
                       DropdownButtonFormField<String>(
                         key: _careDurationKey,
@@ -1570,7 +1606,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                           'with caregivers. Fees are paid directly to the '
                           'Nurse/Caregivers.',
                           style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: kPageText,
                               fontSize: AppTypography.caption,
                               fontWeight: FontWeight.w500),
                         ),
@@ -1597,7 +1633,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                                 style: const TextStyle(
                                     fontSize: AppTypography.small,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary),
+                                    color: kPageText),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -1605,7 +1641,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                                 style: const TextStyle(
                                     fontSize: AppTypography.heading,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary),
+                                    color: kPageText),
                               ),
                               if (_showValidationErrors && !_isSalaryValid) ...[
                                 const SizedBox(height: 2),
@@ -1642,7 +1678,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
               children: [
                 SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)),
                 SizedBox(width: AppSpacing.sm),
-                Text('Saving…', style: TextStyle(color: AppColors.textSecondary)),
+                Text('Saving…', style: TextStyle(color: kPageMutedText)),
               ],
             ),
           ],
@@ -1665,7 +1701,7 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
       children: [
         const Text(
           'Based on the requirements you entered, this appears to be a ',
-          style: TextStyle(color: AppColors.textPrimary, fontSize: AppTypography.small),
+          style: TextStyle(color: kPageText, fontSize: AppTypography.small),
         ),
         GestureDetector(
           onTap: () => showDialog(
@@ -1678,14 +1714,14 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
           child: Text(
             tierLabel,
             style: const TextStyle(
-              color: AppColors.primary,
+              color: kPageText,
               fontSize: AppTypography.small,
               fontWeight: FontWeight.bold,
               decoration: TextDecoration.underline,
             ),
           ),
         ),
-        const Text('.', style: TextStyle(color: AppColors.textPrimary, fontSize: AppTypography.small)),
+        const Text('.', style: TextStyle(color: kPageText, fontSize: AppTypography.small)),
       ],
     );
   }
@@ -1775,12 +1811,12 @@ class _MenuAction {
 // Requirements" — is bold black, distinct from the dark green value that
 // follows it.
 const _fieldLabelStyle = TextStyle(
-    fontSize: AppTypography.body, color: AppColors.textPrimary, fontWeight: FontWeight.bold);
+    fontSize: AppTypography.body, color: kPageText, fontWeight: FontWeight.bold);
 const _fieldValueStyle = TextStyle(
-    fontSize: AppTypography.body, color: AppColors.success, fontWeight: FontWeight.bold);
+    fontSize: AppTypography.body, color: kPageText, fontWeight: FontWeight.bold);
 const _fieldLinkStyle = TextStyle(
     fontSize: AppTypography.body,
-    color: AppColors.success,
+    color: kPageText,
     fontWeight: FontWeight.w700,
     decoration: TextDecoration.underline);
 
@@ -1802,7 +1838,7 @@ class _JobIdLine extends StatelessWidget {
           TextSpan(
             text: jobDisplayId(requirement),
             style: const TextStyle(
-                fontSize: AppTypography.subtitle, fontWeight: FontWeight.bold, color: AppColors.success),
+                fontSize: AppTypography.subtitle, fontWeight: FontWeight.bold, color: kPageText),
           ),
         ],
       ),
@@ -1957,7 +1993,7 @@ class _ApplicantsSectionState extends State<_ApplicantsSection> {
         const SizedBox(height: AppSpacing.sm),
         if (widget.applications.isEmpty)
           const Text('No applicants yet.',
-              style: TextStyle(color: AppColors.textSecondary))
+              style: TextStyle(color: kPageMutedText))
         else ...[
           if (awaitingCount > 0)
             Padding(
@@ -1966,7 +2002,7 @@ class _ApplicantsSectionState extends State<_ApplicantsSection> {
                 awaitingCount == 1
                     ? '1 candidate awaiting your decision'
                     : '$awaitingCount candidates awaiting your decision',
-                style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600),
+                style: const TextStyle(color: kPageText, fontWeight: FontWeight.w600),
               ),
             ),
           for (final application in accepted) ...[
@@ -1985,7 +2021,7 @@ class _ApplicantsSectionState extends State<_ApplicantsSection> {
           if (waiting.isEmpty && rejected.isEmpty && completedOnes.isEmpty)
             const Padding(
               padding: EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Text('No other candidates waiting.', key: Key('no-other-candidates'), style: TextStyle(color: AppColors.textSecondary)),
+              child: Text('No other candidates waiting.', key: Key('no-other-candidates'), style: TextStyle(color: kPageMutedText)),
             ),
           for (final application in [...waiting, ...completedOnes]) ..._tile(application, hasAccepted),
           // Rejected candidates stay one tap away (their profile and phone are never
@@ -2110,7 +2146,7 @@ class _ApplicantTile extends StatelessWidget {
           Text(
             'Starts ${formatLongDate(startDate)}',
             // Same size as the salary line above it (it used to be the small 12 pt text).
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: const TextStyle(color: kPageMutedText),
           ),
           // Only a caregiver still on the job can have it changed; a past one is a read-only record.
           if (_isAccepted) ...[

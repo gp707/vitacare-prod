@@ -34,6 +34,8 @@ export interface JobRecord {
   frequency_of_care: FrequencyOfCare;
   start_time: string | null;
   end_time: string | null;
+  /** 1, 2, 4 or 8 — only for an ad-hoc duty (migration 102), else null. */
+  adhoc_hours: number | null;
   start_date: string;
   languages: Language[];
   salary_amount: string;
@@ -150,6 +152,7 @@ export interface CreateJobInput {
   frequency_of_care: FrequencyOfCare;
   start_time?: string | null;
   end_time?: string | null;
+  adhoc_hours?: number | null;
   start_date: string;
   languages: Language[];
   salary_amount: string;
@@ -173,6 +176,7 @@ export interface UpdateJobInput {
   frequency_of_care: FrequencyOfCare;
   start_time?: string | null;
   end_time?: string | null;
+  adhoc_hours?: number | null;
   start_date: string;
   languages: Language[];
   salary_amount: string;
@@ -278,10 +282,11 @@ export class JobsRepository {
       `INSERT INTO jobs
          (care_receiver_id, city, area, description, duty_type, frequency_of_care, start_time, end_time,
           start_date, languages, salary_amount, preferred_gender, preferred_religion, care_duration,
-          posted_by, status, admin_job_number, patient_job_number)
+          posted_by, status, admin_job_number, patient_job_number, adhoc_hours)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16, 'active'),
           CASE WHEN $17 = 'admin' THEN nextval('jobs_admin_job_number_seq') ELSE NULL END,
-          CASE WHEN $17 = 'individual' THEN nextval('jobs_patient_job_number_seq') ELSE NULL END)
+          CASE WHEN $17 = 'individual' THEN nextval('jobs_patient_job_number_seq') ELSE NULL END,
+          $18)
        RETURNING *`,
       [
         input.care_receiver_id,
@@ -301,6 +306,7 @@ export class JobsRepository {
         input.posted_by,
         input.status ?? null,
         input.posted_by_role,
+        input.adhoc_hours ?? null,
       ],
     );
     return result.rows[0];
@@ -602,6 +608,7 @@ export class JobsRepository {
          start_time = $6, end_time = $7, start_date = $8, languages = $9, salary_amount = $10,
          preferred_gender = $11, preferred_religion = $12, care_duration = $13,
          status = COALESCE($14, status),
+         adhoc_hours = $16,
          posted_at = CASE WHEN $14::text IS NOT NULL THEN NOW() ELSE posted_at END,
          updated_at = NOW()
        WHERE id = $15
@@ -622,6 +629,7 @@ export class JobsRepository {
         input.care_duration,
         input.status ?? null,
         id,
+        input.adhoc_hours ?? null,
       ],
     );
     return result.rows[0];

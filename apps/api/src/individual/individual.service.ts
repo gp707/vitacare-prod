@@ -13,7 +13,7 @@ import { IndividualProfilesRepository } from '../database/repositories/individua
 import { UsersRepository } from '../database/repositories/users.repository';
 import { CaregiverProfilesRepository } from '../database/repositories/caregiver-profiles.repository';
 import { AuditService } from '../audit/audit.service';
-import { JobsService, applyCareReceiverDefaults, preferredGenderFor, DUTY_TYPE_TIMES } from '../jobs/jobs.service';
+import { JobsService, applyCareReceiverDefaults, preferredGenderFor, resolveDutyTimes } from '../jobs/jobs.service';
 import { CaregiverService } from '../caregiver/caregiver.service';
 import { CreateIndividualRequirementDto } from './dto/create-individual-requirement.dto';
 import { UpdateIndividualRequirementDto } from './dto/update-individual-requirement.dto';
@@ -78,7 +78,7 @@ export class IndividualService {
     const existingLive = await this.jobsRepo.findLiveByPostedBy(userId);
     if (existingLive) throw new AppException('JOB_009');
 
-    const { start, end } = DUTY_TYPE_TIMES[dto.duty_type];
+    const { start, end, adhoc_hours } = resolveDutyTimes(dto.duty_type, dto.adhoc_hours, dto.adhoc_time);
     const job = await this.db.withTransaction(async (client) => {
       const careReceiver = await this.careReceiversRepo.create(
         applyCareReceiverDefaults(dto.care_receiver),
@@ -104,6 +104,7 @@ export class IndividualService {
           frequency_of_care: dto.frequency_of_care,
           start_time: start,
           end_time: end,
+          adhoc_hours,
           // Patients are no longer asked for one; today's date fills the NOT NULL column.
           start_date: dto.start_date ?? new Date().toISOString().slice(0, 10),
           languages: dto.languages,
@@ -159,7 +160,7 @@ export class IndividualService {
     if (!existing || existing.posted_by !== userId) throw new AppException('GEN_002');
     const existingCareReceiver = await this.careReceiversRepo.findById(existing.care_receiver_id);
 
-    const { start, end } = DUTY_TYPE_TIMES[dto.duty_type];
+    const { start, end, adhoc_hours } = resolveDutyTimes(dto.duty_type, dto.adhoc_hours, dto.adhoc_time, existing);
 
     const job = await this.db.withTransaction(async (client) => {
       await this.careReceiversRepo.update(
@@ -181,6 +182,7 @@ export class IndividualService {
           frequency_of_care: dto.frequency_of_care,
           start_time: start,
           end_time: end,
+          adhoc_hours,
           start_date: dto.start_date ?? existing.start_date,
           languages: dto.languages,
           salary_amount: dto.salary_amount,
@@ -210,6 +212,8 @@ export class IndividualService {
       'area',
       'description',
       'duty_type',
+      'adhoc_hours',
+      'start_time',
       'frequency_of_care',
       'start_date',
       'salary_amount',
@@ -226,7 +230,7 @@ export class IndividualService {
 
     // A new start date or shift means any duty reminders already sent were for
     // the wrong time: let the accepted caregiver get fresh ones.
-    if ('start_date' in after || 'duty_type' in after) {
+    if ('start_date' in after || 'duty_type' in after || 'adhoc_hours' in after || 'start_time' in after) {
       await this.jobApplicationsRepo.resetDutyRemindersForJob(jobId);
     }
     // Caregivers who applied or were accepted hear about changes that matter.

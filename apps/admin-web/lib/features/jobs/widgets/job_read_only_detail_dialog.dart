@@ -116,8 +116,7 @@ class JobReadOnlyDetailDialog extends StatelessWidget {
               const Text('Care Preferences',
                   style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: AppSpacing.xs),
-              _DetailRow('Hours Care Needed',
-                  DutyType.displayNames[job.dutyType] ?? job.dutyType),
+              _DetailRow('Hours Care Needed', job.dutyLabel),
               // Only ever set on a NurseNow individual's own posting — null
               // for an admin-posted job.
               if (job.careDuration != null)

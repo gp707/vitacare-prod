@@ -90,7 +90,7 @@ class _JobDetailDialogState extends ConsumerState<JobDetailDialog> {
         job == null
             ? 'Job'
             : 'Applicants — ${jobDisplayId(job)} · '
-                '${DutyType.displayNames[job.dutyType] ?? job.dutyType} in '
+                '${job.dutyLabel} in '
                 '${City.displayNames[job.city] ?? job.city}',
       ),
       content: SizedBox(

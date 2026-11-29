@@ -353,6 +353,8 @@ export const JOB_APPLICANT_FIELDS = [
   'city',
   'area',
   'duty_type',
+  'adhoc_hours',
+  'start_time',
   'start_date',
   'salary_amount',
   'frequency_of_care',

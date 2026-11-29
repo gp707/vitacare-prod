@@ -26,12 +26,13 @@ class DutyRequirementsInfoButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selected = dutyType;
+    // An ad-hoc visit has no standing list of what to arrange, so the button is off for it too.
+    final selected = dutyType == DutyType.adhoc ? null : dutyType;
     return IconButton(
       icon: const Icon(Icons.info_outline),
       color: AppColors.primary,
       tooltip: selected == null
-          ? 'Select Hours Care Needed to see what to arrange for the nurse'
+          ? 'Select a shift under Hours Care Needed to see what to arrange for the nurse'
           : 'What to arrange for the nurse',
       onPressed: selected == null
           ? null

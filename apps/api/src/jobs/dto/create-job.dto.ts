@@ -20,6 +20,7 @@ import {
 import {
   CareDuration,
   City,
+  AdhocHours,
   DutyType,
   FeedingType,
   FrequencyOfCare,
@@ -124,6 +125,15 @@ export class CreateJobDto {
   // enter start/end times separately.
   @IsIn(Object.values(DutyType), { message: 'GEN_001' })
   duty_type!: DutyType;
+
+  /** Ad-hoc duty only: its length in hours (1, 2, 4 or 8) and the time of day it starts ("HH:MM"). */
+  @IsOptional()
+  @IsIn(AdhocHours, { message: 'GEN_001' })
+  adhoc_hours?: number;
+
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'GEN_001' })
+  adhoc_time?: string;
 
   @IsIn(Object.values(FrequencyOfCare), { message: 'GEN_001' })
   frequency_of_care!: FrequencyOfCare;

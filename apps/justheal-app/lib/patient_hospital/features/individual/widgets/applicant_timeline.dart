@@ -1,3 +1,4 @@
+import 'accepted_card_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
@@ -128,7 +129,7 @@ class _ApplicantTimelineState extends State<ApplicantTimeline> {
                 _expanded ? 'Hide Activity Log' : 'Show Activity Log',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: widget.onDark ? Colors.white : AppColors.primary,
+                  color: kAcceptedLink,
                   fontWeight: FontWeight.bold,
                   fontSize: _fontSize,
                   decoration: TextDecoration.underline,
@@ -138,7 +139,7 @@ class _ApplicantTimelineState extends State<ApplicantTimeline> {
               Icon(
                 _expanded ? Icons.expand_less : Icons.expand_more,
                 size: 16,
-                color: widget.onDark ? Colors.white : AppColors.primary,
+                color: kAcceptedLink,
               ),
             ],
           ),
@@ -152,11 +153,11 @@ class _ApplicantTimelineState extends State<ApplicantTimeline> {
                 key: Key('log-separator-$i'),
                 height: 9,
                 thickness: 0.5,
-                color: widget.onDark ? Colors.white.withValues(alpha: 0.3) : AppColors.border.withValues(alpha: 0.6),
+                color: widget.onDark ? kOnAcceptedFaint : AppColors.border.withValues(alpha: 0.6),
               ),
             Text(
               entries[i].value,
-              style: TextStyle(color: widget.onDark ? Colors.white : AppColors.textSecondary, fontSize: _fontSize),
+              style: TextStyle(color: widget.onDark ? kOnAcceptedText : kPageMutedText, fontSize: _fontSize),
             ),
           ],
         ],

@@ -16,6 +16,7 @@ import 'package:nursenow_app/patient_hospital/features/auth/state/session_notifi
 import 'package:nursenow_app/patient_hospital/features/auth/state/session_state.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/data/individual_repository.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/screens/jobs_posted_screen.dart';
+import 'package:nursenow_app/patient_hospital/features/individual/widgets/accepted_card_colors.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/widgets/caregiver_summary_card.dart' show kAcceptedGreen;
 import 'package:nursenow_app/patient_hospital/features/individual/widgets/section_box.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/widgets/call_tap.dart';
@@ -116,6 +117,7 @@ JobModel _requirement({
   String? cancelledAt,
   Map<String, dynamic>? careReceiver,
   List<String> languages = const ['hindi'],
+  Map<String, dynamic> extra = const {},
 }) {
   return JobModel.fromJson({
     'id': id,
@@ -136,6 +138,7 @@ JobModel _requirement({
     'rejection_reason': rejectionReason,
     'cancelled_at': cancelledAt,
     if (careReceiver != null) 'care_receiver': careReceiver,
+    ...extra,
   });
 }
 
@@ -242,6 +245,8 @@ class _FakeIndividualRepository extends IndividualRepository {
     required String area,
     String? description,
     required String dutyType,
+    int? adhocHours,
+    String? adhocTime,
     String? startDate,
     required String careDuration,
     required List<String> languages,
@@ -387,6 +392,30 @@ void main() {
 
     expect(find.textContaining('Preferred Start Date'), findsNothing);
     expect(find.textContaining('start date'), findsNothing);
+  });
+
+  testWidgets('an AdHoc requirement shows its hours and time of day on the edit card, and has no "What You Provide"', (tester) async {
+    await _pump(
+      tester,
+      _FakeIndividualRepository(requirements: [
+        _requirement(
+          status: 'active',
+          careReceiver: _careReceiverJson,
+          extra: {'duty_type': 'adhoc', 'adhoc_hours': 4, 'start_time': '10:30:00', 'end_time': '14:30:00'},
+        ),
+      ]),
+    );
+    expect(find.text('What You Provide'), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await _settle(tester);
+    await tester.tap(find.text('Edit this job'));
+    await _settle(tester);
+    final fields = find.byKey(const Key('adhoc-fields'));
+    expect(fields, findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('adhoc-hours-4'))).selected, isTrue);
+    expect(tester.widget<ChoiceChip>(find.byKey(const Key('adhoc-hours-2'))).selected, isFalse);
+    expect(find.text('10:30 AM'), findsOneWidget);
+    expect(find.text('What You Provide'), findsNothing);
   });
 
   testWidgets('shows an empty state with no posting CTA when there are no requirements yet', (tester) async {
@@ -724,9 +753,9 @@ void main() {
       ),
     );
 
-    // white check on the solid green accepted card
+    // dark check on the solid green accepted card (white read poorly)
     final icon = tester.widget<Icon>(find.byIcon(Icons.check_circle));
-    expect(icon.color, Colors.white);
+    expect(icon.color, kOnAcceptedText);
     expect(find.byIcon(Icons.cancel), findsNothing);
   });
 
@@ -1576,7 +1605,7 @@ void main() {
           },
         ),
       );
-      expect(find.text('₹800 per day'), findsOneWidget);
+      expect(find.text('Agreed salary: ₹800 per day'), findsOneWidget);
       expect(find.textContaining('20 Nov 2026'), findsOneWidget);
       expect(find.text('Enter salary and start date'), findsNothing);
     });
@@ -1593,7 +1622,7 @@ void main() {
           },
         ),
       );
-      expect(find.text('₹24,000 per month'), findsOneWidget);
+      expect(find.text('Agreed salary: ₹24,000 per month'), findsOneWidget);
     });
 
     testWidgets('the popup offers Per day / Per month, preselecting the job\'s own frequency', (tester) async {
@@ -1647,7 +1676,7 @@ void main() {
           },
         ),
       );
-      expect(find.text('₹24,000 per month'), findsOneWidget);
+      expect(find.text('Agreed salary: ₹24,000 per month'), findsOneWidget);
     });
 
     testWidgets('tapping the add button opens the popup with the care-staff message and both fields',
@@ -2246,8 +2275,8 @@ void main() {
 
     testWidgets('each card shows that caregiver\'s own salary, unit and start date', (tester) async {
       await _pump(tester, twoCaregivers());
-      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a1')), matching: find.text('₹1,000 per day')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a2')), matching: find.text('₹30,000 per month')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a1')), matching: find.text('Agreed salary: ₹1,000 per day')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a2')), matching: find.text('Agreed salary: ₹30,000 per month')), findsOneWidget);
       expect(find.byKey(const Key('card-start-a1')), findsOneWidget);
       expect(find.byKey(const Key('card-start-a2')), findsOneWidget);
     });
@@ -2295,15 +2324,17 @@ void main() {
       expect(repo.agreementSalary, 1200);
     });
 
-    testWidgets('Agreed salary, the amount and the start date are full size (they wrap, never shrink)', (tester) async {
+    testWidgets('Agreed salary and Starts <date> are two lines in exactly the same style, at full size', (tester) async {
       await _pump(tester, twoCaregivers());
       final line = find.byKey(const Key('card-agreement-line-a1'));
       expect(line, findsOneWidget);
       expect(find.descendant(of: line, matching: find.byType(FittedBox)), findsNothing);
-      double size(Finder f) => tester.widget<Text>(f).style!.fontSize!;
-      final label = find.descendant(of: line, matching: find.text('Agreed salary:'));
-      expect(size(label), size(find.byKey(const Key('card-salary-a1'))));
-      expect(size(find.byKey(const Key('card-start-a1'))), size(find.byKey(const Key('card-salary-a1'))));
+      final salary = tester.widget<Text>(find.byKey(const Key('card-salary-a1')));
+      final start = tester.widget<Text>(find.byKey(const Key('card-start-a1')));
+      expect(salary.data, startsWith('Agreed salary: ₹'));
+      expect(salary.style, start.style); // same size, weight and colour
+      expect(tester.getTopLeft(find.byKey(const Key('card-start-a1'))).dy,
+          greaterThan(tester.getTopLeft(find.byKey(const Key('card-salary-a1'))).dy));
     });
 
     testWidgets('an old acceptance with salary and start date starts folded; a new one, or one with them missing, starts unfolded', (tester) async {
@@ -2337,7 +2368,7 @@ void main() {
         expect(find.byKey(Key('caregiver-card-chevron-$id')), findsOneWidget);
         expect(tester.widget<Icon>(find.byKey(Key('caregiver-card-chevron-$id'))).icon, Icons.expand_less);
       }
-      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a1')), matching: find.text('₹1,000 per day')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a1')), matching: find.text('Agreed salary: ₹1,000 per day')), findsOneWidget);
       expect(find.byKey(const Key('card-edit-agreement-a1')), findsOneWidget);
     });
 
@@ -2353,7 +2384,7 @@ void main() {
       expect(find.descendant(of: card, matching: find.text('Accepted')), findsOneWidget);
       expect(tester.widget<Icon>(find.byKey(const Key('caregiver-card-chevron-a1'))).icon, Icons.expand_more);
       // everything else is folded away: phone, salary, buttons, activity log, feedback
-      expect(find.descendant(of: card, matching: find.text('₹1,000 per day')), findsNothing);
+      expect(find.descendant(of: card, matching: find.text('Agreed salary: ₹1,000 per day')), findsNothing);
       expect(find.descendant(of: card, matching: find.byKey(const Key('call-button'))), findsNothing);
       expect(find.byKey(const Key('card-edit-agreement-a1')), findsNothing);
       expect(find.descendant(of: card, matching: find.text('Reject')), findsNothing);
@@ -2362,7 +2393,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('caregiver-card-chevron-a1')));
       await _settle(tester);
-      expect(find.descendant(of: card, matching: find.text('₹1,000 per day')), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('Agreed salary: ₹1,000 per day')), findsOneWidget);
       expect(find.byKey(const Key('card-edit-agreement-a1')), findsOneWidget);
       expect(tester.widget<Icon>(find.byKey(const Key('caregiver-card-chevron-a1'))).icon, Icons.expand_less);
     });
@@ -2374,7 +2405,7 @@ void main() {
       await _settle(tester);
       expect(find.byKey(const Key('card-edit-agreement-a1')), findsNothing);
       // Meena (a2) is untouched and still shows everything
-      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a2')), matching: find.text('₹30,000 per month')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('caregiver-card-a2')), matching: find.text('Agreed salary: ₹30,000 per month')), findsOneWidget);
       expect(find.byKey(const Key('card-edit-agreement-a2')), findsOneWidget);
       expect(tester.widget<Icon>(find.byKey(const Key('caregiver-card-chevron-a2'))).icon, Icons.expand_less);
 
@@ -2742,7 +2773,7 @@ void main() {
       return (box.decoration as BoxDecoration).color;
     }
 
-    testWidgets('an accepted caregiver\'s card is a solid green, a little lighter than the Rate Card button, with white text', (tester) async {
+    testWidgets('an accepted caregiver\'s card is a solid green, a little lighter than the Rate Card button, with dark text', (tester) async {
       await _pump(
         tester,
         _FakeIndividualRepository(
@@ -2755,10 +2786,10 @@ void main() {
       expect(kAcceptedGreen.computeLuminance(), greaterThan(AppColors.success.computeLuminance()));
       expect(kAcceptedGreen.g, greaterThan(kAcceptedGreen.r));
       expect(kAcceptedGreen.g, greaterThan(kAcceptedGreen.b));
-      // white text on it: the name and the salary/start lines
+      // dark text on it (white read poorly): the name and the status
       final card = find.byKey(const Key('caregiver-card-a1'));
-      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('Asha Accepted'))).style!.color, Colors.white);
-      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('Accepted'))).style!.color, Colors.white);
+      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('Asha Accepted'))).style!.color, kOnAcceptedText);
+      expect(tester.widget<Text>(find.descendant(of: card, matching: find.text('Accepted'))).style!.color, kOnAcceptedText);
     });
 
     testWidgets('a rejected candidate\'s tile is tinted with the red of the Reject button', (tester) async {

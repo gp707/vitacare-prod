@@ -58,8 +58,13 @@ export const DutyType = {
   DAY_DUTY: 'day_duty',
   NIGHT_DUTY: 'night_duty',
   LIVE_IN: 'live_in',
+  ADHOC: 'adhoc',
 } as const;
 export type DutyType = (typeof DutyType)[keyof typeof DutyType];
+
+/** Lengths a patient can pick for an ad-hoc duty (hours). */
+export const AdhocHours = [1, 2, 4, 8] as const;
+export type AdhocHours = (typeof AdhocHours)[number];
 
 export const FrequencyOfCare = {
   DAILY: 'daily',
@@ -159,6 +164,7 @@ export const Qualification = {
   BSC_GNM_UNREGISTERED: 'bsc_gnm_unregistered',
   ANM_STUDENT_BACKLOG: 'anm_student_backlog',
   GDA_NON_NURSING: 'gda_non_nursing',
+  TECHNICIAN_MLT_OTHERS: 'technician_mlt_others',
   ONLY_SCHOOLING_NONE: 'only_schooling_none',
 } as const;
 export type Qualification = (typeof Qualification)[keyof typeof Qualification];

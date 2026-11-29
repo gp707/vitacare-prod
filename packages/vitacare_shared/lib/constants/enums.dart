@@ -138,13 +138,19 @@ class DutyType {
   static const dayDuty = 'day_duty';
   static const nightDuty = 'night_duty';
   static const liveIn = 'live_in';
+  /// A short visit of [adhocHours] hours at a time of day the patient picks (migration 102).
+  static const adhoc = 'adhoc';
 
-  static const all = [liveIn, dayDuty, nightDuty];
+  /// The lengths a patient can pick for an ad-hoc visit.
+  static const adhocHours = [1, 2, 4, 8];
+
+  static const all = [liveIn, dayDuty, nightDuty, adhoc];
 
   static const displayNames = {
     liveIn: '24Hrs - Live In',
     dayDuty: '12Hrs Day Shift (8am to 8pm)',
     nightDuty: '12Hrs Night Shift (8pm to 8am)',
+    adhoc: 'AdHoc (1Hrs/2Hrs/4Hrs/8Hrs)',
   };
 }
 
@@ -474,6 +480,7 @@ class Qualification {
   static const bscGnmUnregistered = 'bsc_gnm_unregistered';
   static const anmStudentBacklog = 'anm_student_backlog';
   static const gdaNonNursing = 'gda_non_nursing';
+  static const technicianMltOthers = 'technician_mlt_others';
   static const onlySchoolingNone = 'only_schooling_none';
 
   static const all = [
@@ -483,6 +490,7 @@ class Qualification {
     bscGnmUnregistered,
     anmStudentBacklog,
     gdaNonNursing,
+    technicianMltOthers,
     onlySchoolingNone,
   ];
 
@@ -493,6 +501,7 @@ class Qualification {
     bscGnmUnregistered: 'BSC / GNM Completed - Unregistered',
     anmStudentBacklog: 'ANM/Nursing Student/ Backlog',
     gdaNonNursing: 'GDA',
+    technicianMltOthers: 'Technicians (MLT and Others)',
     onlySchoolingNone: 'Only Schooling/None',
   };
 }

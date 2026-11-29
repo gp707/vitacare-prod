@@ -161,6 +161,8 @@ class _FakeIndividualRepository extends IndividualRepository {
   String? capturedCity;
   String? capturedArea;
   String? capturedDutyType;
+  int? capturedAdhocHours;
+  String? capturedAdhocTime;
   String? capturedCareDuration;
   List<String>? capturedLanguages;
   String? capturedFrequencyOfCare;
@@ -184,6 +186,8 @@ class _FakeIndividualRepository extends IndividualRepository {
     required String area,
     String? description,
     required String dutyType,
+    int? adhocHours,
+    String? adhocTime,
     String? startDate,
     required String careDuration,
     required List<String> languages,
@@ -197,6 +201,8 @@ class _FakeIndividualRepository extends IndividualRepository {
     capturedCity = city;
     capturedArea = area;
     capturedDutyType = dutyType;
+    capturedAdhocHours = adhocHours;
+    capturedAdhocTime = adhocTime;
     capturedCareDuration = careDuration;
     capturedLanguages = languages;
     capturedFrequencyOfCare = frequencyOfCare;
@@ -411,6 +417,59 @@ void main() {
     // see the dedicated "None" test below.
 
     expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('AdHoc under Hours Care Needed asks for the hours and the time of day, and posts them', (tester) async {
+    final authRepo = _FakeAuthRepository();
+    final individualRepo = _FakeIndividualRepository();
+    await _pumpRegistration(tester, authRepo: authRepo, individualRepo: individualRepo);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Phone number (Mandatory)'), '9876543210');
+    await tester.enterText(find.widgetWithText(TextField, 'Create a 4-digit PIN (Mandatory)'), '1234');
+    await _fillIndividualMandatoryFields(tester);
+    // nothing about hours until AdHoc is picked
+    expect(find.byKey(const Key('adhoc-fields')), findsNothing);
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Hours Care Needed (Mandatory)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AdHoc (1Hrs/2Hrs/4Hrs/8Hrs)').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('adhoc-fields')), findsOneWidget);
+    for (final h in [1, 2, 4, 8]) {
+      expect(find.byKey(Key('adhoc-hours-$h')), findsOneWidget);
+    }
+    await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
+
+    // not complete yet: submitting is refused
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Post Requirement'));
+    await tester.pumpAndSettle();
+    expect(individualRepo.createCalled, isFalse);
+    expect(find.text('Please choose how many hours'), findsOneWidget);
+    expect(find.text('Please choose a time of the day'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('adhoc-hours-4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('adhoc-hours-4')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('adhoc-time-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('adhoc-time-button')));
+    await tester.pumpAndSettle();
+    // the time picker dialog is wider than the 400px test surface: widen it just for this step
+    await tester.binding.setSurfaceSize(const Size(900, 4200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(400, 4200));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Post Requirement'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Post Requirement'));
+    await tester.pumpAndSettle();
+
+    expect(individualRepo.createCalled, isTrue);
+    expect(individualRepo.capturedDutyType, DutyType.adhoc);
+    expect(individualRepo.capturedAdhocHours, 4);
+    expect(individualRepo.capturedAdhocTime, '09:00');
   });
 
   testWidgets('the form no longer asks for a start date', (tester) async {

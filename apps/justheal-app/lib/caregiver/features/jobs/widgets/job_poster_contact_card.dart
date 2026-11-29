@@ -1,3 +1,4 @@
+import 'package:nursenow_app/patient_hospital/features/individual/widgets/accepted_card_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
@@ -91,7 +92,7 @@ class JobPosterContactCard extends StatelessWidget {
                       Uri.parse('https://wa.me/$digits'),
                       'Could not open WhatsApp. Message ${poster.phone} directly.',
                     ),
-                    icon: const Icon(Icons.chat, size: 18, color: Color(0xFF25D366)),
+                    icon: Icon(Icons.chat, size: 18, color: kAcceptedGreen),
                     label: const Text('WhatsApp'),
                   ),
                 ),
