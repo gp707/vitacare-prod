@@ -672,6 +672,37 @@ describe('JobsService', () => {
     });
   });
 
+  describe('reopenJob', () => {
+    it('throws GEN_002 when the job does not exist', async () => {
+      jobsRepo.findById.mockResolvedValue(null);
+      await expect(service.reopenJob('admin-1', 'missing', null)).rejects.toMatchObject({ code: 'GEN_002' });
+    });
+
+    it('refuses a job that is not closed (JOB_037)', async () => {
+      jobsRepo.findById.mockResolvedValue({ ...job, status: 'active', rejection_reason: null });
+      await expect(service.reopenJob('admin-1', 'job-1', null)).rejects.toMatchObject({ code: 'JOB_037' });
+      expect(jobsRepo.activate).not.toHaveBeenCalled();
+    });
+
+    it('refuses a job admin rejected (JOB_036) — that goes through Edit', async () => {
+      jobsRepo.findById.mockResolvedValue({ ...job, status: 'closed', rejection_reason: 'Not suitable' });
+      await expect(service.reopenJob('admin-1', 'job-1', null)).rejects.toMatchObject({ code: 'JOB_036' });
+      expect(jobsRepo.activate).not.toHaveBeenCalled();
+    });
+
+    it('reopens a closed job: activates it, announces it to caregivers and audit-logs it', async () => {
+      jobsRepo.findById.mockResolvedValue({ ...job, status: 'closed', rejection_reason: null, cancelled_at: new Date() });
+      jobsRepo.activate.mockResolvedValue({ ...job, status: 'active' });
+      const result = await service.reopenJob('admin-1', 'job-1', '1.2.3.4');
+      expect(jobsRepo.activate).toHaveBeenCalledWith('job-1');
+      expect(fcmService.sendToAllCaregivers).toHaveBeenCalled();
+      expect(result).toEqual({ message: 'Job reopened', status: 'active' });
+      expect(auditService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ entityId: 'job-1', afterValue: { status: 'active', hidden: false } }),
+      );
+    });
+  });
+
   describe('sendReminder', () => {
     it('throws GEN_002 when the job does not exist', async () => {
       jobsRepo.findById.mockResolvedValue(null);

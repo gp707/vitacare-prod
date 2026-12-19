@@ -471,6 +471,77 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
     }
   }
 
+  Future<void> _reopen(JobModel job) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Reopen ${jobDisplayId(job)}?',
+      message: 'Caregivers will see this job again and can apply.',
+      details: [
+        'A "New Job" notification goes out to caregivers who can apply.',
+        'Applications already on it stay as they are.',
+      ],
+      confirmLabel: 'Reopen job',
+    );
+    if (!ok) return;
+    try {
+      await ref.read(adminJobsRepositoryProvider).reopen(job.id);
+      await _load(silent: true);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _closeRequirement(AdminOrganisationRequirement requirement) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Close ${requirementDisplayId(requirement)}?',
+      message: 'Caregivers will no longer see this requirement or be able to apply.',
+      details: [
+        'Caregivers who applied but were not accepted are told it is no longer accepting applications.',
+        'An already accepted caregiver stays accepted.',
+        'To open it again, use Reopen.',
+      ],
+      confirmLabel: 'Close requirement',
+      destructive: true,
+    );
+    if (!ok) return;
+    try {
+      await ref.read(adminOrganisationRequirementsRepositoryProvider).close(requirement.id);
+      await _load(silent: true);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _reopenRequirement(AdminOrganisationRequirement requirement) async {
+    final ok = await confirmAction(
+      context,
+      title: 'Reopen ${requirementDisplayId(requirement)}?',
+      message: 'Caregivers will see this requirement again and can apply.',
+      details: [
+        'A notification goes out to caregivers who can apply.',
+        'Applications already on it stay as they are.',
+      ],
+      confirmLabel: 'Reopen requirement',
+    );
+    if (!ok) return;
+    try {
+      await ref.read(adminOrganisationRequirementsRepositoryProvider).reopen(requirement.id);
+      await _load(silent: true);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
   Future<void> _remind(JobModel job) async {
     final ok = await confirmAction(
       context,
@@ -1292,6 +1363,11 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
                             onClose: !readOnly && job.status == JobStatus.active
                                 ? () => _close(job)
                                 : null,
+                            onReopen: !readOnly &&
+                                    job.status == JobStatus.closed &&
+                                    job.rejectionReason == null
+                                ? () => _reopen(job)
+                                : null,
                             onRemind: !readOnly && job.status == JobStatus.active
                                 ? () => _remind(job)
                                 : null,
@@ -1325,6 +1401,14 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
                                 !readOnly && requirement.status == JobStatus.pendingReview
                                     ? () => _rejectRequirement(requirement)
                                     : null,
+                            onClose: !readOnly && requirement.status == JobStatus.active
+                                ? () => _closeRequirement(requirement)
+                                : null,
+                            onReopen: !readOnly &&
+                                    requirement.status == JobStatus.closed &&
+                                    requirement.rejectionReason == null
+                                ? () => _reopenRequirement(requirement)
+                                : null,
                             onRemind: !readOnly && requirement.status == JobStatus.active
                                 ? () => _remindRequirement(requirement)
                                 : null,
@@ -1379,6 +1463,7 @@ class _JobRow extends StatelessWidget {
   final JobModel job;
   final VoidCallback onTap;
   final VoidCallback? onClose;
+  final VoidCallback? onReopen;
   final VoidCallback? onRemind;
   final VoidCallback? onMovePendingReview;
   final VoidCallback? onApprove;
@@ -1392,6 +1477,7 @@ class _JobRow extends StatelessWidget {
     required this.job,
     required this.onTap,
     required this.onClose,
+    required this.onReopen,
     required this.onRemind,
     required this.onMovePendingReview,
     required this.onApprove,
@@ -1539,6 +1625,16 @@ class _JobRow extends StatelessWidget {
             onPressed: onClose,
             icon: const Icon(Icons.lock_outline, size: 16),
             label: const Text('Close'),
+          ),
+        ),
+      if (onReopen != null)
+        ActionHelp(
+          message: JobActionHelp.reopen,
+          child: TextButton.icon(
+            onPressed: onReopen,
+            style: TextButton.styleFrom(foregroundColor: AppColors.success),
+            icon: const Icon(Icons.lock_open, size: 16),
+            label: const Text('Reopen'),
           ),
         ),
       if (onMovePendingReview != null)

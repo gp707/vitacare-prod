@@ -89,6 +89,8 @@ class ErrorCodes {
     'JOB_030': 'Only a requirement with an accepted caregiver can be permanently cancelled',
     'JOB_031': 'This requirement is already live',
     'JOB_032': 'You are already accepted on this job',
+    'JOB_036': 'This was rejected, not closed. Edit it and save to approve it instead.',
+    'JOB_037': 'Only a closed job can be reopened',
     'JOB_033': 'That salary cycle has not ended yet, or does not exist',
     'JOB_034': 'That salary cycle is already marked as paid',
     'JOB_035': 'The payment date cannot be in the future or before the cycle starts',

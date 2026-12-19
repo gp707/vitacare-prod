@@ -179,10 +179,12 @@ JobModel _job({
   String postedBy = 'admin-1',
   String postedAt = '2026-08-01T10:00:00Z',
   List<String> languages = const ['hindi'],
+  String? rejectionReason,
 }) {
   return JobModel.fromJson({
     'id': id,
     'admin_job_number': adminJobNumber,
+    'rejection_reason': rejectionReason,
     'city': 'bangalore',
     'area': 'Indiranagar',
     'description': 'Need a caregiver',
@@ -295,6 +297,7 @@ class _FakeAdminJobsRepository extends AdminJobsRepository {
   List<JobPosterOption> posters;
   bool createCalled = false;
   bool closeCalled = false;
+  String? reopenedJobId;
   String? remindedJobId;
   String? decidedApplicationId;
   String? decidedStatus;
@@ -408,6 +411,12 @@ class _FakeAdminJobsRepository extends AdminJobsRepository {
   Future<void> close(String jobId) async {
     closeCalled = true;
     jobs = jobs.map((j) => _job(status: 'closed')).toList();
+  }
+
+  @override
+  Future<void> reopen(String jobId) async {
+    reopenedJobId = jobId;
+    jobs = jobs.map((j) => j.id == jobId ? _job(id: jobId, status: 'active') : j).toList();
   }
 
   @override
@@ -900,6 +909,29 @@ void main() {
     await _pump(tester, repo);
 
     expect(find.widgetWithText(TextButton, 'Close'), findsOneWidget);
+  });
+
+  testWidgets('shows Reopen for a closed job, but not for an active one or one admin rejected', (tester) async {
+    final repo = _FakeAdminJobsRepository([
+      _job(id: 'job-active', adminJobNumber: 541, status: 'active'),
+      _job(id: 'job-closed', adminJobNumber: 542, status: 'closed'),
+      _job(id: 'job-rejected', adminJobNumber: 543, status: 'closed', rejectionReason: 'Not suitable'),
+    ]);
+    await _pump(tester, repo);
+
+    expect(find.widgetWithText(TextButton, 'Reopen'), findsOneWidget);
+  });
+
+  testWidgets('tapping Reopen asks first, then calls the repository and refreshes', (tester) async {
+    final repo = _FakeAdminJobsRepository([_job(status: 'closed')]);
+    await _pump(tester, repo);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Reopen'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, 'Reopen job');
+
+    expect(repo.reopenedJobId, 'job-1');
+    expect(find.widgetWithText(TextButton, 'Reopen'), findsNothing);
   });
 
   testWidgets('shows Remind for an active job but not a closed one',

@@ -343,6 +343,40 @@ describe('OrganisationRequirementsService', () => {
     });
   });
 
+  describe('adminCloseRequirement / adminReopenRequirement', () => {
+    const requirement = { id: 'req-1', requirement_number: 7, posted_by: 'org-1', status: 'active', rejection_reason: null, cancelled_at: null };
+
+    it('close marks it closed/hidden, tells waiting caregivers and audit-logs it', async () => {
+      requirementsRepo.findById.mockResolvedValue(requirement);
+      const result = await service.adminCloseRequirement('admin-1', 'req-1', null);
+      expect(requirementsRepo.cancel).toHaveBeenCalledWith('req-1');
+      expect(notificationsService.organisationRequirementNoLongerOpen).toHaveBeenCalled();
+      expect(result.status).toBe('closed');
+      expect(auditService.log).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'req-1', targetUserId: 'org-1' }));
+    });
+
+    it('close refuses a rejected requirement (JOB_015)', async () => {
+      requirementsRepo.findById.mockResolvedValue({ ...requirement, status: 'closed', rejection_reason: 'No' });
+      await expect(service.adminCloseRequirement('admin-1', 'req-1', null)).rejects.toMatchObject({ code: 'JOB_015' });
+    });
+
+    it('reopen activates a closed requirement and announces it', async () => {
+      requirementsRepo.findById.mockResolvedValue({ ...requirement, status: 'closed', cancelled_at: new Date() });
+      requirementsRepo.activate.mockResolvedValue({ ...requirement, status: 'active' });
+      const result = await service.adminReopenRequirement('admin-1', 'req-1', null);
+      expect(requirementsRepo.activate).toHaveBeenCalledWith('req-1');
+      expect(fcmService.sendToAllCaregivers).toHaveBeenCalled();
+      expect(result.status).toBe('active');
+    });
+
+    it('reopen refuses an active (JOB_037) or rejected (JOB_036) requirement', async () => {
+      requirementsRepo.findById.mockResolvedValue(requirement);
+      await expect(service.adminReopenRequirement('admin-1', 'req-1', null)).rejects.toMatchObject({ code: 'JOB_037' });
+      requirementsRepo.findById.mockResolvedValue({ ...requirement, status: 'closed', rejection_reason: 'No' });
+      await expect(service.adminReopenRequirement('admin-1', 'req-1', null)).rejects.toMatchObject({ code: 'JOB_036' });
+    });
+  });
+
   describe('cancelRequirement', () => {
     it('throws GEN_002 when the requirement does not exist', async () => {
       requirementsRepo.findById.mockResolvedValue(null);

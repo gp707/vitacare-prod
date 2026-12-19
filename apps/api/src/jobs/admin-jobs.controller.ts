@@ -57,6 +57,12 @@ export class AdminJobsController {
     return this.jobsService.closeJob(user.sub, id, ip);
   }
 
+  @Patch(':id/reopen')
+  @HttpCode(HttpStatus.OK)
+  reopen(@CurrentUser() user: JwtPayload, @Param('id') id: string, @ClientIp() ip: string | null) {
+    return this.jobsService.reopenJob(user.sub, id, ip);
+  }
+
   @Patch(':id/approve')
   @HttpCode(HttpStatus.OK)
   approve(@CurrentUser() user: JwtPayload, @Param('id') id: string, @ClientIp() ip: string | null) {

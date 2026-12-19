@@ -80,6 +80,8 @@ class _FakeAdminOrganisationRequirementsRepository
   int? editedNumberOfVacancies;
   String? rejectedId;
   String? rejectedReason;
+  String? closedId;
+  String? reopenedId;
   String? decidedRequirementId;
   String? decidedApplicationId;
   String? decidedStatus;
@@ -124,6 +126,18 @@ class _FakeAdminOrganisationRequirementsRepository
   }) async {
     editedId = id;
     editedNumberOfVacancies = numberOfVacancies;
+  }
+
+  @override
+  Future<void> close(String id) async {
+    closedId = id;
+    items = items.map((r) => r.id == id ? _requirement(id: id, status: JobStatus.closed) : r).toList();
+  }
+
+  @override
+  Future<void> reopen(String id) async {
+    reopenedId = id;
+    items = items.map((r) => r.id == id ? _requirement(id: id, status: JobStatus.active) : r).toList();
   }
 
   @override
@@ -270,6 +284,33 @@ void main() {
 
     expect(repo.editedId, 'r1');
     expect(repo.editedNumberOfVacancies, 1);
+  });
+
+  testWidgets('an organisation requirement can be closed and then reopened by admin', (tester) async {
+    final repo = _FakeAdminOrganisationRequirementsRepository([_requirement(status: JobStatus.active)]);
+    await _pump(tester, repo);
+
+    expect(find.widgetWithText(TextButton, 'Reopen'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, 'Close requirement');
+    expect(repo.closedId, 'r1');
+
+    expect(find.widgetWithText(TextButton, 'Close'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Reopen'));
+    await tester.pumpAndSettle();
+    await _confirm(tester, 'Reopen requirement');
+    expect(repo.reopenedId, 'r1');
+    expect(find.widgetWithText(TextButton, 'Reopen'), findsNothing);
+  });
+
+  testWidgets('Reopen is not offered for a requirement admin rejected', (tester) async {
+    final repo = _FakeAdminOrganisationRequirementsRepository(
+        [_requirement(status: JobStatus.closed, rejectionReason: 'Missing details')]);
+    await _pump(tester, repo);
+
+    expect(find.widgetWithText(TextButton, 'Reopen'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Close'), findsNothing);
   });
 
   testWidgets('rejecting requires a reason before Confirm is enabled',

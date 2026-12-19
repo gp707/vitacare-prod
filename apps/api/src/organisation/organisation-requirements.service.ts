@@ -291,6 +291,59 @@ export class OrganisationRequirementsService {
    *  accepting new applications going forward"; every applicant's status,
    *  contact details, and profile stay exactly as they were, and the org
    *  can still accept/reject them afterward via the normal decide flow. */
+  /** Admin closes a live requirement to new applicants — same effect as the organisation's own
+   *  cancel (applicants untouched, those still waiting are told it is closed), marked hidden so the
+   *  organisation sees "Hidden". */
+  async adminCloseRequirement(adminId: string, id: string, ipAddress: string | null) {
+    const existing = await this.requirementsRepo.findById(id);
+    if (!existing) throw new AppException('GEN_002');
+    if (existing.rejection_reason != null) throw new AppException('JOB_015');
+
+    await this.requirementsRepo.cancel(id);
+    void this.notificationsService.organisationRequirementNoLongerOpen(
+      id,
+      organisationJobDisplayId(existing.requirement_number),
+    );
+    await this.auditService.log({
+      userId: adminId,
+      targetUserId: existing.posted_by,
+      action: AuditAction.ORG_REQUIREMENT_UPDATED,
+      entityType: 'organisation_requirements',
+      entityId: id,
+      beforeValue: { status: existing.status },
+      afterValue: { status: 'closed', hidden: true },
+      ipAddress,
+    });
+    return { message: 'Requirement closed', status: 'closed' };
+  }
+
+  /** Admin reopens a closed requirement (counterpart of [adminCloseRequirement]). A rejected one is
+   *  refused (JOB_036) — approve it through Edit. */
+  async adminReopenRequirement(adminId: string, id: string, ipAddress: string | null) {
+    const existing = await this.requirementsRepo.findById(id);
+    if (!existing) throw new AppException('GEN_002');
+    if (existing.status !== JobStatus.CLOSED) throw new AppException('JOB_037');
+    if (existing.rejection_reason != null) throw new AppException('JOB_036');
+
+    const requirement = await this.requirementsRepo.activate(id);
+    await this.fcmService.sendToAllCaregivers(
+      'New Organisation Opening',
+      `A hospital/rehab is looking for a caregiver — check the Organisation Openings tab.`,
+      { preferredGender: requirement.preferred_gender },
+    );
+    await this.auditService.log({
+      userId: adminId,
+      targetUserId: existing.posted_by,
+      action: AuditAction.ORG_REQUIREMENT_UPDATED,
+      entityType: 'organisation_requirements',
+      entityId: id,
+      beforeValue: { status: existing.status, hidden: existing.cancelled_at != null },
+      afterValue: { status: requirement.status, hidden: false },
+      ipAddress,
+    });
+    return { message: 'Requirement reopened', status: requirement.status };
+  }
+
   async cancelRequirement(orgUserId: string, id: string, ipAddress: string | null) {
     const existing = await this.requirementsRepo.findById(id);
     if (!existing || existing.posted_by !== orgUserId) throw new AppException('GEN_002');

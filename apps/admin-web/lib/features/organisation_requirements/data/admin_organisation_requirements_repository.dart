@@ -279,6 +279,22 @@ class AdminOrganisationRequirementsRepository {
     }
   }
 
+  Future<void> close(String id) async {
+    try {
+      await _dio.patch('/admin/organisation-requirements/$id/close');
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  Future<void> reopen(String id) async {
+    try {
+      await _dio.patch('/admin/organisation-requirements/$id/reopen');
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
   Future<void> reject(String id, String reason) async {
     try {
       await _dio.patch('/admin/organisation-requirements/$id/reject',

@@ -55,6 +55,12 @@ class RequirementRow extends StatelessWidget {
   /// same as admin-posted jobs' own Remind button.
   final VoidCallback? onRemind;
 
+  /// Only supplied for an active requirement — stops new applications (applicants untouched).
+  final VoidCallback? onClose;
+
+  /// Only supplied for a closed (not rejected) requirement — makes it live again.
+  final VoidCallback? onReopen;
+
   /// Supplied for every status except pending_review — sends it back to
   /// admin review.
   final VoidCallback? onMovePendingReview;
@@ -72,6 +78,8 @@ class RequirementRow extends StatelessWidget {
     required this.onRemind,
     required this.onMovePendingReview,
     required this.onViewApplicants,
+    this.onClose,
+    this.onReopen,
   });
 
   @override
@@ -190,6 +198,25 @@ class RequirementRow extends StatelessWidget {
                           icon: const Icon(Icons.notifications_active_outlined,
                               size: 16),
                           label: const Text('Remind'),
+                        ),
+                      ),
+                    if (onClose != null)
+                      ActionHelp(
+                        message: JobActionHelp.close,
+                        child: TextButton.icon(
+                          onPressed: onClose,
+                          icon: const Icon(Icons.lock_outline, size: 16),
+                          label: const Text('Close'),
+                        ),
+                      ),
+                    if (onReopen != null)
+                      ActionHelp(
+                        message: JobActionHelp.reopen,
+                        child: TextButton.icon(
+                          onPressed: onReopen,
+                          style: TextButton.styleFrom(foregroundColor: AppColors.success),
+                          icon: const Icon(Icons.lock_open, size: 16),
+                          label: const Text('Reopen'),
                         ),
                       ),
                     if (onMovePendingReview != null)

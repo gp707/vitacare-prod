@@ -47,6 +47,18 @@ export class AdminOrganisationRequirementsController {
     return this.requirementsService.sendReminder(user.sub, id, ip);
   }
 
+  @Patch(':id/close')
+  @HttpCode(HttpStatus.OK)
+  close(@CurrentUser() user: JwtPayload, @Param('id') id: string, @ClientIp() ip: string | null) {
+    return this.requirementsService.adminCloseRequirement(user.sub, id, ip);
+  }
+
+  @Patch(':id/reopen')
+  @HttpCode(HttpStatus.OK)
+  reopen(@CurrentUser() user: JwtPayload, @Param('id') id: string, @ClientIp() ip: string | null) {
+    return this.requirementsService.adminReopenRequirement(user.sub, id, ip);
+  }
+
   @Patch(':id/pending-review')
   @HttpCode(HttpStatus.OK)
   moveToPendingReview(

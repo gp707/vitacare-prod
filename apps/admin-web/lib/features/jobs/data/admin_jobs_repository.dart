@@ -342,6 +342,14 @@ class AdminJobsRepository {
     }
   }
 
+  Future<void> reopen(String jobId) async {
+    try {
+      await _dio.patch('/admin/jobs/$jobId/reopen');
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
   Future<void> remind(String jobId) async {
     try {
       await _dio.post('/admin/jobs/$jobId/remind');

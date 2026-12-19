@@ -8,6 +8,7 @@ import '../../../app/messages_bell.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/utils/auto_refresh.dart';
+import '../utils/live_again.dart';
 import '../widgets/job_detail_card.dart';
 import 'package:nursenow_app/analytics/analytics.dart';
 
@@ -186,7 +187,9 @@ class _JobsScreenState extends ConsumerState<JobsScreen> with AutoRefresh<JobsSc
     // the full `merged` list, not `filtered` — a caregiver's own
     // application counts shouldn't change just because they're filtering
     // the browse list by city/category.
-    final neverApplied = filtered.where((l) => l.myApplicationStatus == null).toList();
+    // ...plus a live job she applied to before that did not work out (rejected by the employer, withdrawn,
+    // or closed duty) — it is open again, so she can apply again from here instead of finding it under Past.
+    final neverApplied = filtered.where((l) => l.isOpenToApply).toList();
     final waitingCount = merged.where((l) => l.myApplicationStatus == JobApplicationStatus.applied).length;
     final selectedCount = merged.where((l) => l.myApplicationStatus == JobApplicationStatus.accepted).length;
 
@@ -288,7 +291,7 @@ class _JobsScreenState extends ConsumerState<JobsScreen> with AutoRefresh<JobsSc
                             )
                           else ...[
                             Text(
-                              '${neverApplied.length} open job${neverApplied.length == 1 ? '' : 's'} you have not applied to',
+                              '${neverApplied.length} open job${neverApplied.length == 1 ? '' : 's'} you can apply to',
                               style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary),
                             ),
                             const SizedBox(height: AppSpacing.sm),
@@ -391,6 +394,10 @@ abstract class _Listing {
   /// only ever fetches ACTIVE postings, and an accepted one closes
   /// immediately — see JobModel docs).
   String? get myApplicationStatus;
+  /// Offered on Find Jobs: never touched, or dealt with before (not interested / rejected / closed duty)
+  /// and the posting has gone live AGAIN since (see [isLiveAgain]). A decline on a job that simply stayed
+  /// live remains under Past.
+  bool get isOpenToApply;
 }
 
 class _JobListing extends _Listing {
@@ -402,6 +409,13 @@ class _JobListing extends _Listing {
   DateTime get postedAt => DateTime.parse(job.postedAt);
   @override
   String? get myApplicationStatus => job.myApplication?.status;
+  @override
+  bool get isOpenToApply {
+    final app = job.myApplication;
+    if (app == null) return true;
+    if (app.status != JobApplicationStatus.rejected && app.status != JobApplicationStatus.completed) return false;
+    return isLiveAgain(postedAt: job.postedAt, application: app);
+  }
 }
 
 class _RequirementListing extends _Listing {
@@ -413,6 +427,13 @@ class _RequirementListing extends _Listing {
   DateTime get postedAt => DateTime.parse(requirement.postedAt);
   @override
   String? get myApplicationStatus => requirement.myApplication?.status;
+  @override
+  bool get isOpenToApply {
+    final app = requirement.myApplication;
+    if (app == null) return true;
+    if (app.status != JobApplicationStatus.rejected && app.status != JobApplicationStatus.completed) return false;
+    return isLiveAgain(postedAt: requirement.postedAt, application: app);
+  }
 }
 
 class _JobCard extends StatelessWidget {

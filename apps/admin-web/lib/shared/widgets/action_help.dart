@@ -68,7 +68,11 @@ class JobActionHelp {
       'Stops new applications and hides the job from caregivers. No confirmation is asked.\n'
       'Caregivers who applied but were not accepted get a "no longer accepting" notification. '
       'An already accepted caregiver stays accepted.\n'
-      'To open it again, use Edit and save.';
+      'To open it again, use Reopen (or Edit and save).';
+
+  static const reopen =
+      'Opens this closed job again: it is visible to caregivers and they can apply, and a "New Job" notification goes out.\n'
+      'Applications already on it are left as they are. Not available for a job that was rejected — use Edit to approve that.';
 
   static const movePendingReview =
       'Takes the job off caregivers\' Jobs list until you approve it again.\n'

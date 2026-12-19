@@ -478,6 +478,37 @@ export class JobsService {
     return { message: 'Job closed', status: 'closed' };
   }
 
+  /** Admin reopens a closed job (visible to caregivers again) without re-saving it — the counterpart
+   *  of [closeJob]. Works on any closed job — closed by admin, hidden by the family, or closed because
+   *  someone was accepted (then another caregiver can apply too). A job that admin REJECTED is refused
+   *  (JOB_036): approving it goes through Edit. Clears the hidden marker, bumps posted_at and sends the
+   *  same "New Job" push as any other activation. */
+  async reopenJob(adminId: string, jobId: string, ipAddress: string | null) {
+    const existing = await this.jobsRepo.findById(jobId);
+    if (!existing) throw new AppException('GEN_002');
+    if (existing.status !== JobStatus.CLOSED) throw new AppException('JOB_037');
+    if (existing.rejection_reason != null) throw new AppException('JOB_036');
+
+    const job = await this.jobsRepo.activate(jobId);
+    await this.fcmService.sendToAllCaregivers(
+      `New Job: ${DUTY_TYPE_LABELS[job.duty_type]} in ${CITY_LABELS[job.city]}`,
+      `${job.area ? `${job.area}, ` : ''}${CITY_LABELS[job.city]} | IMMEDIATELY APPLY`,
+      { preferredGender: job.preferred_gender },
+    );
+
+    await this.auditService.log({
+      userId: adminId,
+      action: AuditAction.JOB_UPDATED,
+      entityType: 'jobs',
+      entityId: jobId,
+      beforeValue: { status: existing.status, hidden: existing.cancelled_at != null },
+      afterValue: { status: job.status, hidden: false },
+      ipAddress,
+    });
+
+    return { message: 'Job reopened', status: job.status };
+  }
+
   async sendReminder(adminId: string, jobId: string, ipAddress: string | null) {
     const job = await this.jobsRepo.findById(jobId);
     if (!job) throw new AppException('GEN_002');

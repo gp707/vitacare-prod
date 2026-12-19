@@ -11,6 +11,7 @@ import '../../../app/route_for_status.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../core/utils/auto_refresh.dart';
+import '../utils/live_again.dart';
 import '../widgets/agreed_terms_box.dart';
 import '../widgets/feedback_widgets.dart';
 import '../widgets/job_detail_card.dart';
@@ -488,10 +489,16 @@ class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> with Au
     }
   }
 
+  // A job that is live again (it is in the live list she can apply from, and went live after her last
+  // action on it) belongs on Find Jobs, not here — whether she applied or just marked it not interested.
+  bool _movedToFindJobs(String id, String postedAt, MyApplicationModel app, Set<String> liveIds) =>
+      liveIds.contains(id) && isLiveAgain(postedAt: postedAt, application: app);
+
   List<JobModel> get _pastJobs => _jobHistory.where((j) {
         final app = j.myApplication;
         if (app == null) return false;
         if (!_isPastRow(app.status)) return false;
+        if (_movedToFindJobs(j.id, j.postedAt, app, _activeJobs.map((a) => a.id).toSet())) return false;
         return _matchesPastFilter(app.status, app.decidedByAdmin, app.appliedAt != null);
       }).toList();
 
@@ -499,6 +506,7 @@ class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> with Au
         final app = r.myApplication;
         if (app == null) return false;
         if (!_isPastRow(app.status)) return false;
+        if (_movedToFindJobs(r.id, r.postedAt, app, _activeRequirements.map((a) => a.id).toSet())) return false;
         return _matchesPastFilter(app.status, app.decidedByAdmin, app.appliedAt != null);
       }).toList();
 
