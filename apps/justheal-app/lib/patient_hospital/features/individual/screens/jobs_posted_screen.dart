@@ -1,3 +1,4 @@
+import 'package:nursenow_app/caregiver/core/utils/auto_refresh.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,7 +75,7 @@ class JobsPostedScreen extends ConsumerStatefulWidget {
   ConsumerState<JobsPostedScreen> createState() => _JobsPostedScreenState();
 }
 
-class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
+class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> with AutoRefresh<JobsPostedScreen> {
   bool _loading = true;
   String? _error;
   List<JobModel> _requirements = [];
@@ -85,13 +86,30 @@ class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
   void initState() {
     super.initState();
     _load();
+    startAutoRefresh();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    stopAutoRefresh();
+    super.dispose();
+  }
+
+  @override
+  Future<void> onAutoRefresh() async {
+    if (_loading || _decidingApplicationId.isNotEmpty) return;
+    await _load(silent: true);
+  }
+
+  /// [silent]: refresh in place (no spinner, errors ignored) — used by the auto-refresh so a change
+  /// made elsewhere (e.g. an admin editing the salary) shows up without leaving the screen.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final repo = ref.read(individualRepositoryProvider);
       final requirements = await repo.listMyRequirements();
@@ -113,9 +131,9 @@ class _JobsPostedScreenState extends ConsumerState<JobsPostedScreen> {
         };
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && !silent) setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
@@ -451,6 +469,8 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
   String? _preferredGender;
   String? _preferredReligion;
   final _salaryController = TextEditingController();
+  /// A saved salary someone else set (see _classifySavedSalary); null while the salary is the system's own suggestion.
+  String? _customSalaryFloor;
   String? _lastAutoSuggestedSalary;
   List<RateCardModel> _rateCards = const [];
 
@@ -501,6 +521,22 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
     super.initState();
     _populateFromRequirement();
     _loadRateCards();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RequirementCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Salary is read-only on this card, so a different saved value (e.g. the admin changed it and the
+    // screen refreshed) is shown straight away.
+    final saved = widget.requirement.salaryAmount;
+    if (saved != null && saved != oldWidget.requirement.salaryAmount && saved != _salaryController.text) {
+      setState(() {
+        _salaryController.text = saved;
+        _lastAutoSuggestedSalary = null;
+        _customSalaryFloor = null;
+        _classifySavedSalary(saved);
+      });
+    }
   }
 
   /// Fills every field from [widget.requirement] — called once from
@@ -727,11 +763,11 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
     super.dispose();
   }
 
-  /// Fire-and-forget, called once from initState — fetches the Rate Card,
-  /// then applies the first suggestion it resolves to. Fails open: a
-  /// network error just leaves the existing salary_amount untouched. After
-  /// this, further field changes go through _refreshSuggestedSalary
-  /// instead, which never overwrites something the patient has typed.
+  /// Fire-and-forget, called once from initState — fetches the Rate Card.
+  /// The saved salary_amount is never replaced by it (an admin may have changed it);
+  /// the suggestion only fills an empty field. Fails open: a network error just leaves
+  /// the saved salary untouched. After this, further care-need changes go through
+  /// _refreshSuggestedSalary, which only re-derives a salary that is still the system's own suggestion.
   Future<void> _loadRateCards() async {
     try {
       final rateCards = await ref.read(rateCardRepositoryProvider).get();
@@ -745,8 +781,15 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
       final suggestion = suggestedRate(_rateCards, tier, frequency);
       if (suggestion != null) {
         setState(() {
-          _salaryController.text = suggestion;
-          _lastAutoSuggestedSalary = suggestion;
+          // The saved salary wins — it may have been set by an admin, so the Rate Card must not
+          // replace it. The suggestion only fills an empty field, and when the saved salary IS the
+          // suggestion it is remembered as such so later care-need changes can still re-derive it.
+          if (_salaryController.text.isEmpty) {
+            _salaryController.text = suggestion;
+            _lastAutoSuggestedSalary = suggestion;
+          } else {
+            _classifySavedSalary(_salaryController.text);
+          }
         });
       }
     } catch (_) {
@@ -754,18 +797,56 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
     }
   }
 
-  void _refreshSuggestedSalary() {
+  /// The Rate Card figure for the care needs currently on the card (null until the Rate Card is loaded).
+  String? _currentSuggestion() {
     final careReceiver = _careReceiverForTierDerivation;
     final careDuration = _careDuration;
-    if (careReceiver == null || careDuration == null) return;
-    final tier = deriveCareTier(careReceiver);
+    if (careReceiver == null || careDuration == null) return null;
+    return suggestedRate(_rateCards, deriveCareTier(careReceiver), frequencyForCareDuration(careDuration));
+  }
+
+  /// Decides whether the saved salary is the system's own suggestion (re-derived freely as care needs
+  /// change) or one somebody else set (e.g. an admin) — which becomes a floor: it is kept, and only
+  /// raised when the care needs call for a higher rate, never lowered.
+  void _classifySavedSalary(String saved) {
+    final suggestion = _currentSuggestion();
+    if (suggestion == null || saved.isEmpty) return;
+    if (saved == suggestion) {
+      _lastAutoSuggestedSalary = suggestion;
+      _customSalaryFloor = null;
+    } else {
+      _customSalaryFloor = saved;
+      _lastAutoSuggestedSalary = null;
+    }
+  }
+
+  void _refreshSuggestedSalary() {
+    final careDuration = _careDuration;
+    final suggestion = _currentSuggestion();
+    if (careDuration == null || suggestion == null) return;
     final frequency = frequencyForCareDuration(careDuration);
-    final suggestion = suggestedRate(_rateCards, tier, frequency);
-    if (suggestion == null) return;
-    if (_salaryController.text.isEmpty || _salaryController.text == _lastAutoSuggestedSalary) {
+    // A salary in a different unit (per day vs per month, because the care duration changed) can't be
+    // compared, so it is simply re-derived.
+    final sameUnit = widget.requirement.frequencyOfCare == frequency;
+    final floor = _customSalaryFloor;
+    if (floor != null && sameUnit) {
+      final floorAmount = _salaryAmount(floor);
+      final suggestedAmount = _salaryAmount(suggestion);
+      final higher = floorAmount != null && suggestedAmount != null && suggestedAmount > floorAmount;
+      _salaryController.text = higher ? suggestion : floor;
+      return;
+    }
+    if (floor != null) _customSalaryFloor = null;
+    if (_salaryController.text.isEmpty || _salaryController.text == _lastAutoSuggestedSalary || !sameUnit) {
       _salaryController.text = suggestion;
       _lastAutoSuggestedSalary = suggestion;
     }
+  }
+
+  /// The first number in a salary text ("26000 pm/867 per day..." -> 26000, "1,800" -> 1800); null if none.
+  static int? _salaryAmount(String text) {
+    final match = RegExp(r'\d[\d,]*').firstMatch(text);
+    return match == null ? null : int.tryParse(match.group(0)!.replaceAll(',', ''));
   }
 
   /// Rebuilds a CareReceiverModel from whatever's currently live-edited on

@@ -22,6 +22,26 @@ import 'package:nursenow_app/patient_hospital/features/individual/widgets/sectio
 import 'package:nursenow_app/patient_hospital/features/individual/widgets/call_tap.dart';
 import 'package:nursenow_app/patient_hospital/features/organisation/data/organisation_repository.dart';
 import 'package:nursenow_app/patient_hospital/core/fcm/fcm_service.dart';
+import 'package:nursenow_app/patient_hospital/core/rate_card/rate_card_repository.dart';
+
+class _FakeRateCardRepository extends RateCardRepository {
+  final List<RateCardModel> cards;
+  _FakeRateCardRepository(this.cards) : super(Dio());
+
+  @override
+  Future<List<RateCardModel>> get() async => cards;
+}
+
+RateCardModel _rateCard(String frequency, String companion, {String bedside = 'BEDSIDE_RATE', String critical = 'CRITICAL_RATE'}) =>
+    RateCardModel(
+      frequencyOfCare: frequency,
+      title: 'Salary Guidelines',
+      columnLabels: const ['Companion care', 'Bedside Care', 'Critical Care'],
+      rowLabels: const ['Care'],
+      cells: [
+        [companion, bedside, critical],
+      ],
+    );
 
 /// The activity log's readable time: "5 Aug 2026, 4:02 PM".
 String _readableTime(DateTime d) {
@@ -343,6 +363,7 @@ Future<void> _pump(
   // Rejected candidates are collapsed behind one row; most tests want to see them, so open it.
   bool expandRejected = true,
   Widget? home,
+  List<RateCardModel>? rateCards,
 }) async {
   // Requirement cards accumulate a lot of content (About Patient/Requirement
   // tags, Edit/Cancel/Post Similar actions, applicant review section) — tall
@@ -362,6 +383,7 @@ Future<void> _pump(
       overrides: [
         localStorageProvider.overrideWithValue(localStorage),
         individualRepositoryProvider.overrideWithValue(repo),
+        if (rateCards != null) rateCardRepositoryProvider.overrideWithValue(_FakeRateCardRepository(rateCards)),
         if (phoneLauncher != null) phoneLauncherProvider.overrideWithValue(phoneLauncher),
         scopeOfWorkRepositoryProvider.overrideWithValue(_FakeScopeOfWorkRepository()),
         dutyRequirementsRepositoryProvider.overrideWithValue(_FakeDutyRequirementsRepository()),
@@ -392,6 +414,85 @@ void main() {
 
     expect(find.textContaining('Preferred Start Date'), findsNothing);
     expect(find.textContaining('start date'), findsNothing);
+  });
+
+  testWidgets('the card shows the salary saved on the job (e.g. set by an admin), not the Rate Card suggestion',
+      (tester) async {
+    await _pump(
+      tester,
+      _FakeIndividualRepository(
+        requirements: [_requirement(status: 'active', careReceiver: _careReceiverJson, salaryAmount: 'ADMIN_SALARY')],
+      ),
+      rateCards: [_rateCard('daily', 'DAILY_COMPANION_RATE'), _rateCard('monthly', 'MONTHLY_COMPANION_RATE')],
+    );
+    expect(find.text('ADMIN_SALARY'), findsOneWidget);
+    expect(find.text('DAILY_COMPANION_RATE'), findsNothing);
+  });
+
+  testWidgets('a salary changed by an admin while the screen is open appears on the next automatic refresh',
+      (tester) async {
+    final repo = _FakeIndividualRepository(
+      requirements: [_requirement(status: 'active', careReceiver: _careReceiverJson, salaryAmount: 'OLD_SALARY')],
+    );
+    await _pump(
+      tester,
+      repo,
+      rateCards: [_rateCard('daily', 'DAILY_COMPANION_RATE'), _rateCard('monthly', 'MONTHLY_COMPANION_RATE')],
+    );
+    expect(find.text('OLD_SALARY'), findsOneWidget);
+
+    repo.requirements = [_requirement(status: 'active', careReceiver: _careReceiverJson, salaryAmount: 'NEW_SALARY')];
+    await tester.pump(const Duration(seconds: 46));
+    await _settle(tester);
+
+    expect(find.text('NEW_SALARY'), findsOneWidget);
+    expect(find.text('OLD_SALARY'), findsNothing);
+  });
+
+  testWidgets(
+      'an admin-set salary is kept when the patient changes care needs, unless the new needs call for a higher rate — then it is raised, and it never goes below the admin figure',
+      (tester) async {
+    await _pump(
+      tester,
+      _FakeIndividualRepository(
+        requirements: [
+          _requirement(status: 'active', careReceiver: _careReceiverJson, salaryAmount: '3000', frequencyOfCare: 'daily'),
+        ],
+      ),
+      rateCards: [
+        _rateCard('daily', '1500', bedside: '2500', critical: '4000'),
+        _rateCard('monthly', 'M1', bedside: 'M2', critical: 'M3'),
+      ],
+    );
+    expect(find.text('3000'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await _settle(tester);
+    await tester.tap(find.text('Edit this job'));
+    await _settle(tester);
+
+    Future<void> pickToilet(String label) async {
+      final dropdown = find.widgetWithText(DropdownButtonFormField<String>, 'Toilet Assistance (Mandatory)');
+      await tester.ensureVisible(dropdown);
+      await tester.tap(dropdown);
+      await _settle(tester);
+      await tester.tap(find.text(label).last);
+      await _settle(tester);
+    }
+
+    // Bedside care suggests 2500, below the 3000 already set: unchanged.
+    await pickToilet('Diapers/bedside support');
+    expect(find.text('3000'), findsOneWidget);
+
+    // Catheter support suggests 4000, higher: raised.
+    await pickToilet('Catheter support');
+    expect(find.text('4000'), findsOneWidget);
+    expect(find.text('3000'), findsNothing);
+
+    // Back to a cheaper need: returns to the admin's 3000 — never below what the admin set.
+    await pickToilet('Diapers/bedside support');
+    expect(find.text('3000'), findsOneWidget);
+    expect(find.text('2500'), findsNothing);
   });
 
   testWidgets('an AdHoc requirement shows its hours and time of day on the edit card, and still has the "What You Provide" link', (tester) async {

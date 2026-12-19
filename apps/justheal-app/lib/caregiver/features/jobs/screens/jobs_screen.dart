@@ -7,6 +7,7 @@ import '../../../app/logout_helper.dart';
 import '../../../app/messages_bell.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../../core/utils/auto_refresh.dart';
 import '../widgets/job_detail_card.dart';
 import 'package:nursenow_app/analytics/analytics.dart';
 
@@ -43,7 +44,7 @@ class JobsScreen extends ConsumerStatefulWidget {
   ConsumerState<JobsScreen> createState() => _JobsScreenState();
 }
 
-class _JobsScreenState extends ConsumerState<JobsScreen> {
+class _JobsScreenState extends ConsumerState<JobsScreen> with AutoRefresh<JobsScreen> {
   List<JobModel> _jobs = [];
   List<OrganisationRequirementModel> _requirements = [];
   bool _loading = true;
@@ -56,13 +57,29 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
   void initState() {
     super.initState();
     _load();
+    startAutoRefresh();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    stopAutoRefresh();
+    super.dispose();
+  }
+
+  @override
+  Future<void> onAutoRefresh() async {
+    if (_loading || _applyingId.isNotEmpty) return;
+    await _load(silent: true);
+  }
+
+  /// [silent]: refresh in place (no spinner, errors ignored) — used by the auto-refresh.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final jobs = await ref.read(jobsRepositoryProvider).listActiveJobs();
       final requirements = await ref.read(organisationOpeningsRepositoryProvider).listActive();
@@ -73,9 +90,9 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
         });
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
+      if (mounted && !silent) setState(() => _errorMessage = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 

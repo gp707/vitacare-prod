@@ -10,6 +10,7 @@ import '../../../app/messages_bell.dart';
 import '../../../app/route_for_status.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
+import '../../../core/utils/auto_refresh.dart';
 import '../widgets/agreed_terms_box.dart';
 import '../widgets/feedback_widgets.dart';
 import '../widgets/job_detail_card.dart';
@@ -54,7 +55,7 @@ class MyAssignmentScreen extends ConsumerStatefulWidget {
   ConsumerState<MyAssignmentScreen> createState() => _MyAssignmentScreenState();
 }
 
-class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> {
+class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> with AutoRefresh<MyAssignmentScreen> {
   List<JobModel> _activeJobs = [];
   List<OrganisationRequirementModel> _activeRequirements = [];
   List<JobModel> _assignedJobs = [];
@@ -88,6 +89,19 @@ class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> {
     super.initState();
     _load();
     unawaited(_loadMyGender());
+    startAutoRefresh();
+  }
+
+  @override
+  void dispose() {
+    stopAutoRefresh();
+    super.dispose();
+  }
+
+  @override
+  Future<void> onAutoRefresh() async {
+    if (_loading || _busyId.isNotEmpty) return;
+    await _load(silent: true);
   }
 
   Future<void> _loadMyGender() async {
@@ -101,11 +115,14 @@ class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> {
     }
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _errorMessage = null;
-    });
+  /// [silent]: refresh in place (no spinner, errors ignored) — used by the auto-refresh.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final activeJobs = await ref.read(jobsRepositoryProvider).listActiveJobs();
       final activeRequirements = await ref.read(organisationOpeningsRepositoryProvider).listActive();
@@ -124,9 +141,9 @@ class _MyAssignmentScreenState extends ConsumerState<MyAssignmentScreen> {
         });
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
+      if (mounted && !silent) setState(() => _errorMessage = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
