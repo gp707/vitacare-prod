@@ -42,6 +42,10 @@ export const ErrorCatalog: Record<string, ErrorCatalogEntry> = {
   },
   PROFILE_021: { status: 400, message: 'FCM token is required' },
   PROFILE_022: { status: 400, message: 'Name must be 24 characters or fewer' },
+  PROFILE_023: {
+    status: 403,
+    message: 'Documents cannot be changed after approval. Please contact support if you need to update one.',
+  },
 
   // Upload errors
   UPLOAD_001: { status: 400, message: 'File is required' },

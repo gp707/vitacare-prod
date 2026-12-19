@@ -31,6 +31,7 @@ class ErrorCodes {
     'PROFILE_020': 'Name must contain only alphabetic characters and spaces',
     'PROFILE_021': 'FCM token is required',
     'PROFILE_022': 'Name must be 24 characters or fewer',
+    'PROFILE_023': 'Documents cannot be changed after approval. Please contact support if you need to update one.',
 
     // Upload
     'UPLOAD_001': 'File is required',

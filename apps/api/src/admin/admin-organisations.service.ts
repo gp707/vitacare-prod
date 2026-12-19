@@ -11,6 +11,7 @@ import { PaginationMeta } from '../common/dto/pagination.dto';
 import { BlockIndividualDto } from './dto/block-individual.dto';
 import { ListOrganisationsQueryDto } from './dto/list-organisations-query.dto';
 import { AdminEditOrganisationDto } from './dto/admin-edit-organisation.dto';
+import { UploadService } from '../upload/upload.service';
 import { UpdateCodeDto } from '../caregiver/dto/update-code.dto';
 
 /** Mirrors AdminIndividualsService exactly — reuses BlockIndividualDto/
@@ -23,6 +24,7 @@ export class AdminOrganisationsService {
     private readonly notesRepo: OrganisationAdminNotesRepository,
     private readonly auditService: AuditService,
     private readonly notificationsService: NotificationsService,
+    private readonly uploadService: UploadService,
   ) {}
 
   async listOrganisations(query: ListOrganisationsQueryDto) {
@@ -49,7 +51,13 @@ export class AdminOrganisationsService {
     const organisation = await this.organisationsRepo.findDetailByUserId(userId);
     if (!organisation) throw new AppException('GEN_002');
     const notes = await this.notesRepo.findByUserId(userId);
-    return { ...organisation, notes: notes?.notes ?? null };
+    // The stored path never leaves the server; admin gets a short-lived signed link.
+    const { registration_document_url, ...rest } = organisation;
+    const registration_document_signed_url = await this.uploadService.getSignedUrlOrNull(
+      Config.STORAGE_BUCKET,
+      registration_document_url ?? null,
+    );
+    return { ...rest, registration_document_signed_url, notes: notes?.notes ?? null };
   }
 
   /** Admin-only personal/internal note about this organisation account —

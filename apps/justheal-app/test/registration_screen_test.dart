@@ -16,6 +16,9 @@ import 'package:nursenow_app/patient_hospital/features/auth/data/auth_result.dar
 import 'package:nursenow_app/patient_hospital/features/auth/screens/registration_screen.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/data/individual_repository.dart';
 import 'package:nursenow_app/patient_hospital/features/individual/data/individual_model.dart';
+import 'package:nursenow_app/patient_hospital/features/organisation/data/organisation_repository.dart';
+import 'package:nursenow_app/caregiver/core/utils/document_source_picker.dart';
+import 'dart:typed_data';
 
 /// Always exactly one row ("Care") per frequency, matching the live shape.
 RateCardModel _rateCard({required String frequencyOfCare, required String companion}) => RateCardModel(
@@ -152,6 +155,22 @@ class _FakeAuthRepository extends AuthRepository {
   }
 }
 
+class _FakeOrganisationRepository extends OrganisationRepository {
+  _FakeOrganisationRepository() : super(Dio());
+  String? uploadedName;
+  Uint8List? uploadedBytes;
+  int uploadCalls = 0;
+
+  @override
+  Future<void> uploadRegistrationDocument(Uint8List bytes, String filename) async {
+    uploadCalls++;
+    uploadedBytes = bytes;
+    uploadedName = filename;
+  }
+}
+
+Future<PickedDocument?> _fakeLicencePicker(BuildContext _) async => PickedDocument(Uint8List.fromList([1, 2, 3]), 'licence.pdf');
+
 class _FakeIndividualRepository extends IndividualRepository {
   // One-shot: thrown on the first createRequirement call, then cleared —
   // lets a retry-after-failure test exercise a second attempt succeeding.
@@ -235,6 +254,7 @@ Future<void> _pumpRegistration(
   bool otpMode = false,
   bool startAsOrganisation = false,
   List<RateCardModel>? rateCards,
+  _FakeOrganisationRepository? organisationRepo,
 }) async {
   // The merged Individual form (registration + full requirement fields)
   // and the Organisation fields both push well past the default 800x600
@@ -253,13 +273,14 @@ Future<void> _pumpRegistration(
         localStorageProvider.overrideWithValue(localStorage),
         authRepositoryProvider.overrideWithValue(authRepo),
         individualRepositoryProvider.overrideWithValue(individualRepo ?? _FakeIndividualRepository()),
+        organisationRepositoryProvider.overrideWithValue(organisationRepo ?? _FakeOrganisationRepository()),
         rateCardRepositoryProvider.overrideWithValue(_FakeRateCardRepository(result: rateCards ?? _defaultRateCards)),
         scopeOfWorkRepositoryProvider.overrideWithValue(_FakeScopeOfWorkRepository()),
         dutyRequirementsRepositoryProvider.overrideWithValue(_FakeDutyRequirementsRepository()),
         otpModeProvider.overrideWith((ref) => otpMode),
       ],
       child: MaterialApp(
-        home: RegistrationScreen(startAsOrganisation: startAsOrganisation),
+        home: RegistrationScreen(startAsOrganisation: startAsOrganisation, documentPicker: _fakeLicencePicker),
         routes: {'/home': (_) => const Scaffold(body: Text('home'))},
       ),
     ),
@@ -587,6 +608,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextField, 'Area (Optional)'), 'Indiranagar');
+    await tester.tap(find.byKey(const Key('registration-doc-pick')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
@@ -624,6 +647,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Area left untouched.
+    await tester.tap(find.byKey(const Key('registration-doc-pick')));
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
@@ -632,6 +657,66 @@ void main() {
     expect(authRepo.registerOrganisationCalled, isTrue);
     expect(authRepo.capturedOrganisationType, 'agency');
     expect(authRepo.capturedArea, isNull);
+  });
+
+  testWidgets('an Organisation cannot register without the registration / licence / proof document', (tester) async {
+    final authRepo = _FakeAuthRepository();
+    final orgRepo = _FakeOrganisationRepository();
+    await _pumpRegistration(tester, authRepo: authRepo, startAsOrganisation: true, organisationRepo: orgRepo);
+
+    expect(find.text('Registration / licence / proof (Mandatory)'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Phone number (Mandatory)'), '9876543210');
+    await tester.enterText(find.widgetWithText(TextField, 'Create a 4-digit PIN (Mandatory)'), '1234');
+    await tester.enterText(find.widgetWithText(TextField, 'Contact person name (Mandatory)'), 'Ravi Sharma');
+    await tester.enterText(find.widgetWithText(TextField, 'Organisation name (Mandatory)'), 'City Hospital');
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Type of organisation (Mandatory)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clinic').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'City (Mandatory)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bangalore').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Please add your registration / licence / proof document'), findsOneWidget);
+    expect(authRepo.registerOrganisationCalled, isFalse);
+    expect(orgRepo.uploadCalls, 0);
+  });
+
+  testWidgets('the chosen document is uploaded right after the Organisation registers', (tester) async {
+    final authRepo = _FakeAuthRepository();
+    final orgRepo = _FakeOrganisationRepository();
+    await _pumpRegistration(tester, authRepo: authRepo, startAsOrganisation: true, organisationRepo: orgRepo);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Phone number (Mandatory)'), '9876543210');
+    await tester.enterText(find.widgetWithText(TextField, 'Create a 4-digit PIN (Mandatory)'), '1234');
+    await tester.enterText(find.widgetWithText(TextField, 'Contact person name (Mandatory)'), 'Ravi Sharma');
+    await tester.enterText(find.widgetWithText(TextField, 'Organisation name (Mandatory)'), 'City Hospital');
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Type of organisation (Mandatory)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rehab').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'City (Mandatory)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bangalore').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('registration-doc-pick')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('registration-doc-name')), findsOneWidget);
+    expect(find.text('licence.pdf'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
+    await tester.pumpAndSettle();
+
+    expect(authRepo.registerOrganisationCalled, isTrue);
+    expect(orgRepo.uploadCalls, 1);
+    expect(orgRepo.uploadedName, 'licence.pdf');
+    expect(orgRepo.uploadedBytes, [1, 2, 3]);
   });
 
   testWidgets('offers Others as a city option for organisations, distinct from the shared City enum',
@@ -771,6 +856,8 @@ void main() {
       await tester.tap(find.text('Bangalore').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Area (Optional)'), 'Indiranagar');
+      await tester.tap(find.byKey(const Key('registration-doc-pick')));
+      await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byKey(const Key('termsCheckbox')), matching: find.byType(Checkbox)));
       await tester.tap(find.widgetWithText(ElevatedButton, 'Register'));
       await tester.pumpAndSettle();

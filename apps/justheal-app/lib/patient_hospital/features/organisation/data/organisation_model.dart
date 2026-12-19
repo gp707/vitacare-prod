@@ -13,6 +13,8 @@ class OrganisationModel {
   final String? area;
   final String phone;
   final bool isJobPostingBlocked;
+  /// Whether the registration / licence / proof document has been uploaded (older accounts: false).
+  final bool hasRegistrationDocument;
 
   const OrganisationModel({
     required this.userId,
@@ -24,6 +26,7 @@ class OrganisationModel {
     this.area,
     required this.phone,
     required this.isJobPostingBlocked,
+    this.hasRegistrationDocument = false,
   });
 
   factory OrganisationModel.fromJson(Map<String, dynamic> json) => OrganisationModel(
@@ -36,5 +39,6 @@ class OrganisationModel {
         area: json['area'] as String?,
         phone: json['phone'] as String,
         isJobPostingBlocked: json['is_job_posting_blocked'] as bool,
+        hasRegistrationDocument: json['has_registration_document'] as bool? ?? false,
       );
 }

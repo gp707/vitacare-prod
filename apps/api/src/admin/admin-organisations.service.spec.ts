@@ -7,6 +7,7 @@ describe('AdminOrganisationsService', () => {
   let usersRepo: any;
   let notesRepo: any;
   let auditService: any;
+  let uploadService: any;
 
   beforeEach(() => {
     organisationsRepo = {
@@ -26,7 +27,8 @@ describe('AdminOrganisationsService', () => {
     notesRepo = { findByUserId: jest.fn().mockResolvedValue(null), upsert: jest.fn() };
     auditService = { log: jest.fn() };
     notificationsService = { accountBlocked: jest.fn(), accountUnblocked: jest.fn() };
-    service = new AdminOrganisationsService(organisationsRepo, usersRepo, notesRepo, auditService, notificationsService);
+    uploadService = { getSignedUrlOrNull: jest.fn().mockResolvedValue(null) };
+    service = new AdminOrganisationsService(organisationsRepo, usersRepo, notesRepo, auditService, notificationsService, uploadService);
   });
 
   describe('listOrganisations', () => {
@@ -81,14 +83,23 @@ describe('AdminOrganisationsService', () => {
       organisationsRepo.findDetailByUserId.mockResolvedValue({ user_id: 'u1' });
       notesRepo.findByUserId.mockResolvedValue({ notes: 'Called about compliance docs' });
       const result = await service.getOrganisationDetail('u1');
-      expect(result).toEqual({ user_id: 'u1', notes: 'Called about compliance docs' });
+      expect(result).toEqual({ user_id: 'u1', registration_document_signed_url: null, notes: 'Called about compliance docs' });
     });
 
     it('defaults notes to null when none have been saved', async () => {
       organisationsRepo.findDetailByUserId.mockResolvedValue({ user_id: 'u1' });
       notesRepo.findByUserId.mockResolvedValue(null);
       const result = await service.getOrganisationDetail('u1');
-      expect(result).toEqual({ user_id: 'u1', notes: null });
+      expect(result).toEqual({ user_id: 'u1', registration_document_signed_url: null, notes: null });
+    });
+
+    it('swaps the stored document path for a signed link and never returns the raw path', async () => {
+      organisationsRepo.findDetailByUserId.mockResolvedValue({ user_id: 'u1', registration_document_url: 'org_op-1/registration_1.pdf' });
+      uploadService.getSignedUrlOrNull.mockResolvedValue('https://signed/doc');
+      const result: any = await service.getOrganisationDetail('u1');
+      expect(uploadService.getSignedUrlOrNull).toHaveBeenCalledWith(expect.any(String), 'org_op-1/registration_1.pdf');
+      expect(result.registration_document_signed_url).toBe('https://signed/doc');
+      expect(result.registration_document_url).toBeUndefined();
     });
   });
 

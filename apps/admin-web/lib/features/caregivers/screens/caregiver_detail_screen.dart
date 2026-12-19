@@ -86,11 +86,15 @@ class _CaregiverDetailScreenState extends ConsumerState<CaregiverDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _errorMessage = null;
-    });
+  /// [silent] refreshes the data in place — no full-screen spinner, so the open tab and scroll
+  /// position stay put (used after replacing a document) and unsaved note text is left alone.
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final detail = await ref
           .read(adminCaregiversRepositoryProvider)
@@ -98,13 +102,15 @@ class _CaregiverDetailScreenState extends ConsumerState<CaregiverDetailScreen> {
       if (!mounted) return;
       setState(() {
         _detail = detail;
-        _internalNotesController.text = detail.adminNotes.internalNotes ?? '';
-        _remarksController.text = detail.adminNotes.availabilityRemarks ?? '';
+        if (!silent) {
+          _internalNotesController.text = detail.adminNotes.internalNotes ?? '';
+          _remarksController.text = detail.adminNotes.availabilityRemarks ?? '';
+        }
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
+      if (mounted && !silent) setState(() => _errorMessage = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
@@ -253,7 +259,7 @@ class _CaregiverDetailScreenState extends ConsumerState<CaregiverDetailScreen> {
           .read(adminCaregiversRepositoryProvider)
           .uploadSelfie(widget.profileId, pickedBytes, picked.name);
       if (mounted) _showSnackBar('Selfie uploaded');
-      await _load();
+      await _load(silent: true);
     } on ApiException catch (e) {
       if (mounted) _showSnackBar(e.message, isError: true);
     } finally {
@@ -273,7 +279,7 @@ class _CaregiverDetailScreenState extends ConsumerState<CaregiverDetailScreen> {
       await ref.read(adminCaregiversRepositoryProvider).uploadDocument(
           widget.profileId, pickedBytes, picked.name, documentType);
       if (mounted) _showSnackBar('Document uploaded');
-      await _load();
+      await _load(silent: true);
     } on ApiException catch (e) {
       if (mounted) _showSnackBar(e.message, isError: true);
     } finally {

@@ -394,7 +394,7 @@ void main() {
     expect(find.textContaining('start date'), findsNothing);
   });
 
-  testWidgets('an AdHoc requirement shows its hours and time of day on the edit card, and has no "What You Provide"', (tester) async {
+  testWidgets('an AdHoc requirement shows its hours and time of day on the edit card, and still has the "What You Provide" link', (tester) async {
     await _pump(
       tester,
       _FakeIndividualRepository(requirements: [
@@ -405,7 +405,7 @@ void main() {
         ),
       ]),
     );
-    expect(find.text('What You Provide'), findsNothing);
+    expect(find.text('What You Provide'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.more_vert));
     await _settle(tester);
     await tester.tap(find.text('Edit this job'));
@@ -415,7 +415,7 @@ void main() {
     expect(tester.widget<ChoiceChip>(find.byKey(const Key('adhoc-hours-4'))).selected, isTrue);
     expect(tester.widget<ChoiceChip>(find.byKey(const Key('adhoc-hours-2'))).selected, isFalse);
     expect(find.text('10:30 AM'), findsOneWidget);
-    expect(find.text('What You Provide'), findsNothing);
+    expect(find.text('What You Provide'), findsOneWidget);
   });
 
   testWidgets('shows an empty state with no posting CTA when there are no requirements yet', (tester) async {

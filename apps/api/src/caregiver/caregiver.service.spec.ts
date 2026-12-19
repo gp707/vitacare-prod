@@ -312,6 +312,15 @@ describe('CaregiverService', () => {
       });
     });
 
+    it('refuses a new selfie once approved (available, unavailable or assigned)', async () => {
+      const file = { originalname: 'me.png', buffer: Buffer.from('x'), mimetype: 'image/png' } as any;
+      for (const status of [VerificationStatus.AVAILABLE, VerificationStatus.UNAVAILABLE, VerificationStatus.ASSIGNED]) {
+        profilesRepo.findFullByUserId.mockResolvedValue({ ...fullProfile, verification_status: status });
+        await expect(service.uploadSelfie('user-1', file)).rejects.toMatchObject({ code: 'PROFILE_023' });
+      }
+      expect(profilesRepo.setSelfieUrl).not.toHaveBeenCalled();
+    });
+
     it('uploads to a unique, versioned path (never the same as a previous upload) and updates the profile', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue(fullProfile);
       const file = { originalname: 'me.png', buffer: Buffer.from('x'), mimetype: 'image/png' } as any;
@@ -414,13 +423,16 @@ describe('CaregiverService', () => {
       ).rejects.toMatchObject({ code: 'UPLOAD_003' });
     });
 
-    it('re-uploading aadhaar on an available profile sends it back for review', async () => {
+    it('refuses a aadhaar re-upload once approved (available) — documents are frozen after approval', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         verification_status: VerificationStatus.AVAILABLE,
       });
-      await service.uploadDocument('user-1', { document_type: 'aadhaar' as any }, file);
-      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
+      await expect(
+        service.uploadDocument('user-1', { document_type: 'aadhaar' as any }, file),
+      ).rejects.toMatchObject({ code: 'PROFILE_023' });
+      expect(uploadService.uploadFile).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
     });
 
     it('re-uploading aadhaar on a pending_call profile keeps it pending_call', async () => {
@@ -429,13 +441,16 @@ describe('CaregiverService', () => {
       expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
-    it('re-uploading a document sends an ASSIGNED caregiver back to pending_call too', async () => {
+    it('refuses a qualification re-upload once approved (assigned) — documents are frozen after approval', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         verification_status: VerificationStatus.ASSIGNED,
       });
-      await service.uploadDocument('user-1', { document_type: 'qualification' as any }, file);
-      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
+      await expect(
+        service.uploadDocument('user-1', { document_type: 'qualification' as any }, file),
+      ).rejects.toMatchObject({ code: 'PROFILE_023' });
+      expect(uploadService.uploadFile).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
     });
 
     it('re-uploading aadhaar on a rejected profile auto-resubmits', async () => {
@@ -447,13 +462,16 @@ describe('CaregiverService', () => {
       expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
     });
 
-    it('re-uploading qualification sends an available caregiver back to pending_call', async () => {
+    it('refuses a qualification re-upload once approved (available) — documents are frozen after approval', async () => {
       profilesRepo.findFullByUserId.mockResolvedValue({
         ...fullProfile,
         verification_status: VerificationStatus.AVAILABLE,
       });
-      await service.uploadDocument('user-1', { document_type: 'qualification' as any }, file);
-      expect(profilesRepo.markForReReview).toHaveBeenCalledWith('profile-1');
+      await expect(
+        service.uploadDocument('user-1', { document_type: 'qualification' as any }, file),
+      ).rejects.toMatchObject({ code: 'PROFILE_023' });
+      expect(uploadService.uploadFile).not.toHaveBeenCalled();
+      expect(profilesRepo.markForReReview).not.toHaveBeenCalled();
     });
 
     it('re-uploading qualification auto-resubmits a rejected caregiver', async () => {

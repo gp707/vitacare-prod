@@ -2,6 +2,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuditAction, Config, UserRole } from '@vitacare/shared-constants';
+import { UploadService } from '../upload/upload.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { OrganisationProfilesRepository } from '../database/repositories/organisation-profiles.repository';
 import { DatabaseService } from '../database/database.service';
@@ -30,6 +31,7 @@ export class OrganisationService {
     private readonly requirementsRepo: OrganisationRequirementsRepository,
     private readonly caregiverProfilesRepo: CaregiverProfilesRepository,
     private readonly notificationsService: NotificationsService,
+    private readonly uploadService: UploadService,
   ) {}
 
   async getMe(userId: string) {
@@ -47,7 +49,32 @@ export class OrganisationService {
       area: profile.area,
       phone: user.phone,
       is_job_posting_blocked: profile.is_job_posting_blocked,
+      has_registration_document: !!profile.registration_document_url,
     };
+  }
+
+  /** Registration / licence / proof document — uploaded right after registering (the app makes it
+   *  mandatory) and replaceable later. Every upload gets its own timestamped path; the previous
+   *  file is kept in storage. */
+  async uploadRegistrationDocument(userId: string, file: Express.Multer.File | undefined, ipAddress: string | null = null) {
+    if (!file) throw new AppException('UPLOAD_001');
+    const profile = await this.organisationProfilesRepo.findByUserId(userId);
+    if (!profile) throw new AppException('GEN_002');
+
+    const ext = this.uploadService.extractExtension(file.originalname);
+    const path = `org_${profile.id}/registration_${Date.now()}${ext ? `.${ext}` : ''}`;
+    await this.uploadService.uploadFile(Config.STORAGE_BUCKET, path, file.buffer, file.mimetype);
+    await this.organisationProfilesRepo.setRegistrationDocumentUrl(profile.id, path);
+
+    await this.auditService.log({
+      userId,
+      action: AuditAction.PROFILE_UPDATED,
+      entityType: 'organisation_profiles',
+      entityId: profile.id,
+      afterValue: { registration_document: 'uploaded' },
+      ipAddress,
+    });
+    return { message: 'Document uploaded', file_path: `${Config.STORAGE_BUCKET}/${path}` };
   }
 
   async updatePhone(userId: string, dto: UpdatePhoneDto, ipAddress: string | null) {
@@ -171,6 +198,11 @@ export class OrganisationService {
       await this.usersRepo.anonymizeAndDeactivate(userId, client);
       await this.organisationProfilesRepo.anonymizeContactPerson(profile.id, client);
     });
+
+    // After the commit: a storage failure must never block the deletion itself.
+    if (profile.registration_document_url) {
+      await this.uploadService.deleteFile(Config.STORAGE_BUCKET, profile.registration_document_url).catch(() => {});
+    }
 
     await this.auditService.log({
       userId,

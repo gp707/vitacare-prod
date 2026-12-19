@@ -17,6 +17,8 @@ export interface AdminOrganisationListItem {
   created_at: Date;
   /** Admin's internal note — only selected by the list query. */
   notes?: string | null;
+  /** Storage path of the registration document — only selected by the detail query. */
+  registration_document_url?: string | null;
 }
 
 export const ORGANISATION_SORT_COLUMNS = {
@@ -134,7 +136,8 @@ export class AdminOrganisationsRepository {
     const result = await this.db.query<AdminOrganisationListItem>(
       `SELECT u.id AS user_id, op.org_number, u.full_name, u.phone,
               op.organisation_name, op.organisation_type, op.city, op.area,
-              u.is_active, op.is_job_posting_blocked, op.block_reason, u.created_at
+              u.is_active, op.is_job_posting_blocked, op.block_reason, u.created_at,
+              op.registration_document_url
        FROM users u
        JOIN organisation_profiles op ON op.user_id = u.id
        WHERE u.id = $1 AND u.role = 'organisation'`,

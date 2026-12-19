@@ -1,5 +1,6 @@
 import '../../../shared/widgets/contact_actions.dart';
 import 'dart:async';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
@@ -389,6 +390,8 @@ class _OrganisationDetailScreenState
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
+          _buildRegistrationDocumentSection(detail),
+          const SizedBox(height: AppSpacing.lg),
           _buildNotesSection(detail),
           const SizedBox(height: AppSpacing.lg),
           _buildAuditPreview(),
@@ -541,6 +544,39 @@ class _OrganisationDetailScreenState
               child: Text(label,
                   style: const TextStyle(color: AppColors.textSecondary))),
           Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  /// The registration / licence / proof the organisation uploaded when it registered.
+  Widget _buildRegistrationDocumentSection(AdminOrganisationListItem detail) {
+    final url = detail.registrationDocumentSignedUrl;
+    return Container(
+      key: const Key('org-registration-document'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppSpacing.sm),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.verified_outlined, size: 18, color: AppColors.primaryDark),
+          const SizedBox(width: AppSpacing.xs),
+          const Expanded(
+            child: Text('Registration / licence / proof',
+                style: TextStyle(fontSize: AppTypography.subtitle, fontWeight: FontWeight.bold)),
+          ),
+          if (url != null)
+            TextButton.icon(
+              key: const Key('org-registration-document-open'),
+              onPressed: () => launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: const Text('View document'),
+            )
+          else
+            const Text('Not uploaded', style: TextStyle(color: AppColors.textSecondary)),
         ],
       ),
     );

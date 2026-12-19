@@ -1198,8 +1198,6 @@ class _RequirementCardState extends ConsumerState<_RequirementCard> {
                 ),
                 const SizedBox(width: AppSpacing.md),
               ],
-              // An ad-hoc visit has no standing list of what the family arranges.
-              if ((_dutyType ?? requirement.dutyType) != DutyType.adhoc)
               Expanded(
                 child: _FieldLine(
                   value: 'What You Provide',

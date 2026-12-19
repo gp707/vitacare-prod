@@ -103,6 +103,13 @@ class DutyRequirementsDialogState extends State<DutyRequirementsDialog> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // A short AdHoc visit has no standing list of what the family arranges.
+                        if (_dutyRequirements!.bulletsFor(widget.dutyType).isEmpty)
+                          const Text(
+                            'For a short AdHoc visit there is no standing list. Please agree what is needed '
+                            'for the visit directly with the caregiver.',
+                            key: Key('duty-requirements-empty'),
+                          ),
                         for (final bullet in _dutyRequirements!.bulletsFor(widget.dutyType))
                           Padding(
                             padding: const EdgeInsets.only(bottom: AppSpacing.sm),

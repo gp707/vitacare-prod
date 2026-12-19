@@ -16,6 +16,8 @@ export interface OrganisationProfileRecord {
   is_job_posting_blocked: boolean;
   block_reason: string | null;
   terms_accepted: boolean;
+  /** Path of the registration / licence / proof document (null for accounts that predate it). */
+  registration_document_url: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -60,6 +62,13 @@ export class OrganisationProfilesRepository {
     return result.rows[0];
   }
 
+  async setRegistrationDocumentUrl(profileId: string, path: string): Promise<void> {
+    await this.db.query(
+      'UPDATE organisation_profiles SET registration_document_url = $2, updated_at = NOW() WHERE id = $1',
+      [profileId, path],
+    );
+  }
+
   async findByUserId(userId: string): Promise<OrganisationProfileRecord | null> {
     const result = await this.db.query<OrganisationProfileRecord>(
       'SELECT * FROM organisation_profiles WHERE user_id = $1',
@@ -75,7 +84,7 @@ export class OrganisationProfilesRepository {
   async anonymizeContactPerson(profileId: string, client?: PoolClient): Promise<void> {
     const runner: QueryRunner = client ?? this.db;
     await runner.query(
-      `UPDATE organisation_profiles SET contact_person_name = 'Deleted User', updated_at = NOW() WHERE id = $1`,
+      `UPDATE organisation_profiles SET contact_person_name = 'Deleted User', registration_document_url = NULL, updated_at = NOW() WHERE id = $1`,
       [profileId],
     );
   }

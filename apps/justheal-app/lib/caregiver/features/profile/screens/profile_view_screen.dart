@@ -76,6 +76,16 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
     }
   }
 
+  /// After an admin approves a caregiver their selfie and documents are frozen; they can only be
+  /// replaced while waiting for approval or after a rejection. (The server enforces this too.)
+  bool get _documentsLocked =>
+      _profile != null &&
+      const [
+        VerificationStatus.available,
+        VerificationStatus.unavailable,
+        VerificationStatus.assigned,
+      ].contains(_profile!.verificationStatus);
+
   bool get _willTriggerReview =>
       _profile != null &&
       _reReviewStatuses.contains(_profile!.verificationStatus);
@@ -439,6 +449,16 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
         _Section(
           title: 'Documents',
           children: [
+            if (_documentsLocked)
+              const Padding(
+                key: Key('documents-locked-note'),
+                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'Your documents are locked because your profile has been approved. '
+                  'To change one, please tap the Help button above to contact us.',
+                  style: TextStyle(color: AppColors.error, fontSize: AppTypography.small),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Text(
@@ -453,14 +473,14 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
               title: 'Selfie (mandatory)',
               uploaded: profile.selfiePhotoUrl != null,
               isUploading: _uploadingDocType.contains('selfie'),
-              onTap: _pickAndUploadSelfie,
+              onTap: _documentsLocked ? null : _pickAndUploadSelfie,
             ),
             const SizedBox(height: AppSpacing.sm),
             _DocumentSlot(
               title: 'Aadhaar Card (mandatory)',
               uploaded: profile.aadhaarDocumentUrl != null,
               isUploading: _uploadingDocType.contains(DocumentType.aadhaar),
-              onTap: () => _pickAndUploadDocument(DocumentType.aadhaar),
+              onTap: _documentsLocked ? null : () => _pickAndUploadDocument(DocumentType.aadhaar),
             ),
             const SizedBox(height: AppSpacing.sm),
             _DocumentSlot(
@@ -468,7 +488,7 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
               uploaded: profile.qualificationDocumentUrl != null,
               isUploading:
                   _uploadingDocType.contains(DocumentType.qualification),
-              onTap: () => _pickAndUploadDocument(DocumentType.qualification),
+              onTap: _documentsLocked ? null : () => _pickAndUploadDocument(DocumentType.qualification),
             ),
             const SizedBox(height: AppSpacing.sm),
             for (int i = 0; i < Validation.maxOtherDocuments; i++) ...[
@@ -477,7 +497,7 @@ class _ProfileViewScreenState extends ConsumerState<ProfileViewScreen> {
                 uploaded: i < profile.otherDocumentUrls.length,
                 isUploading: _uploadingDocType.contains(DocumentType.other) &&
                     i == profile.otherDocumentUrls.length,
-                onTap: i <= profile.otherDocumentUrls.length
+                onTap: !_documentsLocked && i <= profile.otherDocumentUrls.length
                     ? () => _pickAndUploadDocument(DocumentType.other)
                     : null,
               ),

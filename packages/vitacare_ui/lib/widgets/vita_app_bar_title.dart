@@ -49,8 +49,10 @@ class _BrandIcon extends StatefulWidget {
   // title text and can afford to read as a more deliberate, prominent
   // brand mark rather than one sized just to match adjacent text.
   final double? size;
+  // Small caption shown under the logo (VitaAppBar passes the app name); the whole thing stays one tap target.
+  final String? label;
 
-  const _BrandIcon({this.onTripleTap, this.tripleTapWindow = const Duration(seconds: 2), this.size});
+  const _BrandIcon({this.onTripleTap, this.tripleTapWindow = const Duration(seconds: 2), this.size, this.label});
 
   @override
   State<_BrandIcon> createState() => _BrandIconState();
@@ -110,8 +112,22 @@ class _BrandIconState extends State<_BrandIcon> {
       width: logoSize,
       height: logoSize,
     );
-    return widget.onTripleTap == null && VitaBrandActions.onLogoTap == null
+    final label = widget.label;
+    final brand = label == null
         ? logo
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              logo,
+              Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, height: 1.1),
+              ),
+            ],
+          );
+    return widget.onTripleTap == null && VitaBrandActions.onLogoTap == null
+        ? brand
         : GestureDetector(
             // A stable, type-independent key — VitaAppBar's own subtree
             // also contains the AppBar's actions (TextZoomButton/
@@ -123,7 +139,7 @@ class _BrandIconState extends State<_BrandIcon> {
             key: const ValueKey('vitaAppBarBrandIconTap'),
             behavior: HitTestBehavior.opaque,
             onTap: _handleTap,
-            child: logo,
+            child: brand,
           );
   }
 }
@@ -228,7 +244,8 @@ class VitaAppBar extends StatelessWidget implements PreferredSizeWidget {
   // of whatever happened to match a font size. Slightly larger than the
   // ~31 the old shared-row derivation produced, now that it has a full,
   // uncontested row to sit in.
-  static const double _iconSize = 34;
+  static const double _iconSize = 30;
+  static const String _brandLabel = 'JustHeal';
 
   @override
   Size get preferredSize =>
@@ -240,7 +257,8 @@ class VitaAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       automaticallyImplyLeading: automaticallyImplyLeading,
-      title: _BrandIcon(onTripleTap: onTripleTap, tripleTapWindow: tripleTapWindow, size: _iconSize),
+      title: _BrandIcon(
+          onTripleTap: onTripleTap, tripleTapWindow: tripleTapWindow, size: _iconSize, label: _brandLabel),
       actions: actions,
       bottom: PreferredSize(
         preferredSize: Size.fromHeight(_titleRowHeight + (bottom?.preferredSize.height ?? 0)),

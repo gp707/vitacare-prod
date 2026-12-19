@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import '../../../core/network/api_exception.dart';
@@ -14,6 +15,16 @@ class OrganisationRepository {
     try {
       final res = await _dio.get(ApiRoutes.organisationMe);
       return OrganisationModel.fromJson(res.data['data'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  /// Registration / licence / proof document (photo, image or PDF) — uploaded right after registering.
+  Future<void> uploadRegistrationDocument(Uint8List bytes, String filename) async {
+    try {
+      final formData = FormData.fromMap({'file': MultipartFile.fromBytes(bytes, filename: filename)});
+      await _dio.post(ApiRoutes.organisationRegistrationDocument, data: formData);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

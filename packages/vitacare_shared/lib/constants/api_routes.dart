@@ -43,6 +43,7 @@ class ApiRoutes {
   // caregiver/individual. Unlike individual, an org may have many
   // simultaneous requirements — no one-live-at-a-time limit.
   static const organisationMe = '/organisation/me';
+  static const organisationRegistrationDocument = '/organisation/registration-document';
   static const organisationRequirements = '/organisation/requirements';
   static String organisationRequirement(String requirementId) => '/organisation/requirements/$requirementId';
   static String organisationRequirementCancel(String requirementId) =>

@@ -152,11 +152,17 @@ class _AuthHeader extends StatelessWidget {
       children: [
         Stack(
           children: [
-            VitaLogoTap(
-              child: Image.asset(
-                'packages/vitacare_ui/assets/branding/justheal_logo_no_tagline.webp',
-                width: 56,
-              ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                VitaLogoTap(
+                  child: Image.asset(
+                    'packages/vitacare_ui/assets/branding/justheal_logo_no_tagline.webp',
+                    width: 56,
+                  ),
+                ),
+                const Text('JustHeal', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
             ),
             const Positioned(
               top: 0,

@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
-import { UserRole } from '@vitacare/shared-constants';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UserRole, Validation } from '@vitacare/shared-constants';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -31,6 +32,17 @@ export class OrganisationController {
   @Get('me')
   getMe(@CurrentUser() user: JwtPayload) {
     return this.organisationService.getMe(user.sub);
+  }
+
+  @Post('registration-document')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: Validation.FILE_MAX_SIZE_BYTES } }))
+  uploadRegistrationDocument(
+    @CurrentUser() user: JwtPayload,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @ClientIp() ip: string | null,
+  ) {
+    return this.organisationService.uploadRegistrationDocument(user.sub, file, ip);
   }
 
   @Post('requirements')

@@ -7,12 +7,13 @@ describe('OrganisationService', () => {
   let organisationProfilesRepo: any;
   let usersRepo: any;
   let auditService: any;
+  let uploadService: any;
   let db: any;
   let requirementsRepo: any;
   let caregiverProfilesRepo: any;
 
   beforeEach(() => {
-    organisationProfilesRepo = { findByUserId: jest.fn(), update: jest.fn(), anonymizeContactPerson: jest.fn() };
+    organisationProfilesRepo = { findByUserId: jest.fn(), update: jest.fn(), anonymizeContactPerson: jest.fn(), setRegistrationDocumentUrl: jest.fn() };
     usersRepo = {
       findById: jest.fn(),
       findByPhoneAndRoles: jest.fn(),
@@ -24,6 +25,11 @@ describe('OrganisationService', () => {
       anonymizeAndDeactivate: jest.fn(),
     };
     auditService = { log: jest.fn() };
+    uploadService = {
+      extractExtension: jest.fn().mockReturnValue('pdf'),
+      uploadFile: jest.fn(),
+      deleteFile: jest.fn().mockResolvedValue(undefined),
+    };
     db = { withTransaction: jest.fn(async (fn: any) => fn('client')) };
     requirementsRepo = { deleteAllByPostedBy: jest.fn().mockResolvedValue({ deleted: 0, acceptedProfileIds: [] }) };
     caregiverProfilesRepo = { releaseIfNoAcceptedWork: jest.fn() };
@@ -49,6 +55,7 @@ describe('OrganisationService', () => {
       requirementsRepo,
       caregiverProfilesRepo,
       notificationsService,
+      uploadService,
     );
   });
 
@@ -84,7 +91,37 @@ describe('OrganisationService', () => {
         area: 'Indiranagar',
         phone: '+919876543210',
         is_job_posting_blocked: true,
+        has_registration_document: false,
       });
+    });
+  });
+
+  describe('uploadRegistrationDocument', () => {
+    const file = { originalname: 'licence.pdf', buffer: Buffer.from('x'), mimetype: 'application/pdf' } as any;
+
+    it('throws UPLOAD_001 without a file', async () => {
+      await expect(service.uploadRegistrationDocument('user-1', undefined)).rejects.toMatchObject({ code: 'UPLOAD_001' });
+    });
+
+    it('throws GEN_002 without an organisation profile', async () => {
+      organisationProfilesRepo.findByUserId.mockResolvedValue(null);
+      await expect(service.uploadRegistrationDocument('user-1', file)).rejects.toMatchObject({ code: 'GEN_002' });
+    });
+
+    it('stores the file under the org folder, records the path and audit-logs it', async () => {
+      organisationProfilesRepo.findByUserId.mockResolvedValue({ id: 'op-1' });
+      const result = await service.uploadRegistrationDocument('user-1', file, '1.2.3.4');
+      const path = uploadService.uploadFile.mock.calls[0][1] as string;
+      expect(path).toMatch(/^org_op-1\/registration_\d+\.pdf$/);
+      expect(organisationProfilesRepo.setRegistrationDocumentUrl).toHaveBeenCalledWith('op-1', path);
+      expect(auditService.log).toHaveBeenCalledWith(expect.objectContaining({ entityId: 'op-1', ipAddress: '1.2.3.4' }));
+      expect(result.message).toBe('Document uploaded');
+    });
+
+    it('getMe reports has_registration_document once uploaded', async () => {
+      usersRepo.findById.mockResolvedValue({ id: 'user-1', phone: '+919876543210' });
+      organisationProfilesRepo.findByUserId.mockResolvedValue({ registration_document_url: 'org_op-1/registration_1.pdf' });
+      expect((await service.getMe('user-1')).has_registration_document).toBe(true);
     });
   });
 

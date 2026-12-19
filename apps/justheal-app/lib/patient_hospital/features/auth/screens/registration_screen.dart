@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../individual/widgets/adhoc_duty_fields.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ import '../../individual/widgets/section_box.dart';
 import '../state/session_notifier.dart';
 import '../state/session_state.dart';
 import 'package:nursenow_app/analytics/analytics.dart';
+import 'package:nursenow_app/caregiver/core/utils/document_source_picker.dart';
+import 'package:nursenow_app/caregiver/core/utils/image_compression.dart';
 import 'package:nursenow_app/branding/logo_watermark.dart';
 
 // organisation_profiles.city accepts the existing 7 cities plus this one
@@ -103,7 +106,11 @@ class RegistrationScreen extends ConsumerStatefulWidget {
   /// Organisation = true), the only way this form is ever opened.
   final bool startAsOrganisation;
 
-  const RegistrationScreen({super.key, this.startAsOrganisation = false});
+  /// Lets tests supply the registration document instead of opening the camera / file picker.
+  final Future<PickedDocument?> Function(BuildContext context)? documentPicker;
+
+  const RegistrationScreen(
+      {super.key, this.startAsOrganisation = false, this.documentPicker});
 
   @override
   ConsumerState<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -138,6 +145,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   final _organisationNameKey = GlobalKey();
   final _organisationTypeKey = GlobalKey();
   final _organisationCityKey = GlobalKey();
+  final _registrationDocKey = GlobalKey();
+  Uint8List? _registrationDocBytes;
+  String? _registrationDocName;
   String? _organisationType;
   String? _organisationCity;
 
@@ -317,6 +327,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       !_isOrganisation || _organisationType != null;
   bool get _isOrganisationCityValid =>
       !_isOrganisation || _organisationCity != null;
+  // Proof of registration / licence — mandatory for every organisation (hospital, clinic, rehab, agency).
+  bool get _isRegistrationDocValid =>
+      !_isOrganisation || _registrationDocBytes != null;
 
   // --- Individual-only validity (the merged-in requirement form) ---
   int? get _age => int.tryParse(_ageController.text.trim());
@@ -336,7 +349,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       _isOrganisation || _areaController.text.trim().isNotEmpty;
   bool get _isDutyTypeValid =>
       _isOrganisation ||
-      (_dutyType != null && (_dutyType != DutyType.adhoc || AdhocDutyFields.isComplete(_adhocHours, _adhocTime)));
+      (_dutyType != null &&
+          (_dutyType != DutyType.adhoc ||
+              AdhocDutyFields.isComplete(_adhocHours, _adhocTime)));
   bool get _isCareDurationValid => _isOrganisation || _careDuration != null;
   bool get _isToiletAssistanceValid =>
       _isOrganisation || _toiletAssistance.isNotEmpty;
@@ -425,6 +440,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       _isOrganisationNameValid &&
       _isOrganisationTypeValid &&
       _isOrganisationCityValid &&
+      _isRegistrationDocValid &&
       _isPatientNameValid &&
       _isAgeValid &&
       _isGenderValid &&
@@ -450,6 +466,7 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               focusNode: _organisationNameFocusNode),
           _MandatoryField(_organisationTypeKey, _isOrganisationTypeValid),
           _MandatoryField(_organisationCityKey, _isOrganisationCityValid),
+          _MandatoryField(_registrationDocKey, _isRegistrationDocValid),
         ] else ...[
           _MandatoryField(_patientNameKey, _isPatientNameValid,
               focusNode: _patientNameFocusNode),
@@ -478,8 +495,10 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
   // Pregnancy/Japa care is always by a female caregiver (and is always
   // Critical Care — see deriveCareTier), so the Preferred Caregiver Gender
   // field is forced to Female and locked while it is selected.
-  bool get _isPregnancyJapa => _medicalConditions.contains(MedicalCondition.pregnancyJapa);
-  String? get _effectivePreferredGender => _isPregnancyJapa ? Gender.female : _preferredGender;
+  bool get _isPregnancyJapa =>
+      _medicalConditions.contains(MedicalCondition.pregnancyJapa);
+  String? get _effectivePreferredGender =>
+      _isPregnancyJapa ? Gender.female : _preferredGender;
 
   void _applyMedicalConditionSelection(List<String> next) {
     final added = next.where((c) => !_medicalConditions.contains(c));
@@ -543,6 +562,26 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
     await _submit();
   }
 
+  Future<void> _pickRegistrationDoc() async {
+    Analytics.tap('auth', 'registration', 'upload_registration_document');
+    final picked = await (widget.documentPicker ?? pickDocument)(context);
+    if (picked == null) return;
+    final compressed = await compressImageIfPossible(picked.bytes, picked.name);
+    if (compressed.bytes.length > Validation.fileMaxSizeBytes) {
+      if (mounted) {
+        setState(() => _errorMessage =
+            'That file is larger than ${Validation.fileMaxSizeMb}MB. Please choose a smaller file.');
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _registrationDocBytes = compressed.bytes;
+      _registrationDocName = compressed.filename;
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _submit() async {
     setState(() {
       _loading = true;
@@ -553,22 +592,32 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
       final localStorage = ref.read(localStorageProvider);
 
       if (_isOrganisation) {
-        final result = await authRepo.registerOrganisation(
-          phone: _phone,
-          code: _otpMode ? null : _codeController.text.trim(),
-          phoneVerificationToken: _otpMode ? _verificationToken : null,
-          organisationName: _organisationNameController.text.trim(),
-          contactPersonName: _fullNameController.text.trim(),
-          organisationType: _organisationType!,
-          city: _organisationCity!,
-          area: _organisationAreaController.text.trim().isEmpty
-              ? null
-              : _organisationAreaController.text.trim(),
-          termsAccepted: _termsAccepted,
-        );
-        await localStorage.saveTokens(
-            accessToken: result.accessToken, refreshToken: result.refreshToken);
-        await ref.read(sessionProvider.notifier).loadSession();
+        // Register first — unless a prior submit already created the account and only the
+        // document upload below failed; then just retry the upload.
+        final existingSession = ref.read(sessionProvider);
+        if (existingSession is! SessionAuthenticated) {
+          final result = await authRepo.registerOrganisation(
+            phone: _phone,
+            code: _otpMode ? null : _codeController.text.trim(),
+            phoneVerificationToken: _otpMode ? _verificationToken : null,
+            organisationName: _organisationNameController.text.trim(),
+            contactPersonName: _fullNameController.text.trim(),
+            organisationType: _organisationType!,
+            city: _organisationCity!,
+            area: _organisationAreaController.text.trim().isEmpty
+                ? null
+                : _organisationAreaController.text.trim(),
+            termsAccepted: _termsAccepted,
+          );
+          await localStorage.saveTokens(
+              accessToken: result.accessToken,
+              refreshToken: result.refreshToken);
+          await ref.read(sessionProvider.notifier).loadSession();
+        }
+        await ref
+            .read(organisationRepositoryProvider)
+            .uploadRegistrationDocument(
+                _registrationDocBytes!, _registrationDocName!);
       } else {
         // Register first — unless a prior submit already created the
         // account and only the requirement-posting step below failed, in
@@ -863,7 +912,68 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
             border: OutlineInputBorder(),
           ),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildRegistrationDocField(),
       ];
+
+  /// Proof of registration / licence: a photo taken now, or a picture / PDF from the gallery or files.
+  Widget _buildRegistrationDocField() {
+    final showError = _showValidationErrors && !_isRegistrationDocValid;
+    final hasDoc = _registrationDocBytes != null;
+    return Container(
+      key: _registrationDocKey,
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        border:
+            Border.all(color: showError ? AppColors.error : AppColors.border),
+        borderRadius: BorderRadius.circular(AppSpacing.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Registration / licence / proof (Mandatory)',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            'Upload your hospital, clinic, rehab or agency registration certificate, licence or other proof. '
+            'Take a photo with the camera or choose a picture or PDF from your gallery.',
+            style: TextStyle(
+                fontSize: AppTypography.small, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            key: const Key('registration-doc-pick'),
+            onPressed: _loading ? null : _pickRegistrationDoc,
+            icon: Icon(hasDoc ? Icons.swap_horiz : Icons.upload_file),
+            label: Text(hasDoc ? 'Change document' : 'Add document'),
+          ),
+          if (hasDoc)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Row(children: [
+                const Icon(Icons.check_circle,
+                    size: 16, color: AppColors.success),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(_registrationDocName ?? '',
+                      key: const Key('registration-doc-name'),
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ]),
+            ),
+          if (showError)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                  'Please add your registration / licence / proof document',
+                  style: TextStyle(
+                      color: AppColors.error, fontSize: AppTypography.small)),
+            ),
+        ],
+      ),
+    );
+  }
 
   List<Widget> _buildIndividualFields() => [
         const SizedBox(height: AppSpacing.lg),

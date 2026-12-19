@@ -24,6 +24,10 @@ import { UploadDocumentDto } from './dto/upload-document.dto';
 import { UpdateFcmTokenDto } from './dto/update-fcm-token.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 
+// Once an admin has approved a caregiver, their selfie and documents are frozen: they can only be
+// replaced while waiting for approval (pending_call) or after a rejection (to fix what was flagged).
+const DOCUMENTS_LOCKED_STATUSES = ['available', 'unavailable', 'assigned'];
+
 @Injectable()
 export class CaregiverService {
   constructor(
@@ -308,6 +312,7 @@ export class CaregiverService {
   async uploadSelfie(userId: string, file: Express.Multer.File | undefined) {
     if (!file) throw new AppException('UPLOAD_001');
     const profile = await this.requireFullProfile(userId);
+    if (DOCUMENTS_LOCKED_STATUSES.includes(profile.verification_status)) throw new AppException('PROFILE_023');
 
     const ext = this.uploadService.extractExtension(file.originalname);
     // Every version gets its own path (timestamp suffix) instead of a
@@ -330,6 +335,7 @@ export class CaregiverService {
   ) {
     if (!file) throw new AppException('UPLOAD_001');
     const profile = await this.requireFullProfile(userId);
+    if (DOCUMENTS_LOCKED_STATUSES.includes(profile.verification_status)) throw new AppException('PROFILE_023');
     const ext = this.uploadService.extractExtension(file.originalname);
 
     let path: string;

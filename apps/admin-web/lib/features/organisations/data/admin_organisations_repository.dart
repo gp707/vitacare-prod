@@ -23,6 +23,8 @@ class AdminOrganisationListItem {
   final String createdAt;
   // Admin's internal note — returned by both the list and the detail endpoint.
   final String? notes;
+  // Short-lived signed link to the registration / licence / proof document (detail endpoint only; null = none uploaded).
+  final String? registrationDocumentSignedUrl;
 
   const AdminOrganisationListItem({
     required this.userId,
@@ -38,6 +40,7 @@ class AdminOrganisationListItem {
     this.blockReason,
     required this.createdAt,
     this.notes,
+    this.registrationDocumentSignedUrl,
   });
 
   factory AdminOrganisationListItem.fromJson(Map<String, dynamic> json) =>
@@ -55,6 +58,7 @@ class AdminOrganisationListItem {
         blockReason: json['block_reason'] as String?,
         createdAt: json['created_at'] as String,
         notes: json['notes'] as String?,
+        registrationDocumentSignedUrl: json['registration_document_signed_url'] as String?,
       );
 }
 
