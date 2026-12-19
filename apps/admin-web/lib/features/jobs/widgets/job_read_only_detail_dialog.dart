@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/utils/posted_time.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
@@ -8,8 +9,6 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers.dart';
 import '../../../shared/widgets/hide_for_read_only.dart';
 
-String _formatDate(DateTime date) =>
-    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 /// "{role} — {name} · {phone}", tolerating either name or phone being
 /// absent — mirrors AdminJobsScreen's own _PosterLine text construction.
@@ -80,7 +79,7 @@ class JobReadOnlyDetailDialog extends StatelessWidget {
                 ),
               if (job.rejectionReason != null)
                 _DetailRow('Rejection Reason', job.rejectionReason!),
-              _DetailRow('Posted', _formatDate(DateTime.parse(job.postedAt))),
+              _DetailRow('Posted', formatPostedDateTime(job.postedAt)),
               const Divider(height: AppSpacing.lg),
               const Text('Patient Details',
                   style: TextStyle(fontWeight: FontWeight.bold)),

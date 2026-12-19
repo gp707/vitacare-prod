@@ -313,6 +313,13 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Close'), findsNothing);
   });
 
+  testWidgets('an organisation requirement row shows when it was posted, date and time', (tester) async {
+    final repo = _FakeAdminOrganisationRequirementsRepository([_requirement()]);
+    await _pump(tester, repo);
+
+    expect(find.textContaining(RegExp(r'Posted: \d{1,2} Aug 2026, \d{1,2}:\d{2} (AM|PM)')), findsOneWidget);
+  });
+
   testWidgets('rejecting requires a reason before Confirm is enabled',
       (tester) async {
     final repo = _FakeAdminOrganisationRequirementsRepository([_requirement()]);

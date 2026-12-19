@@ -1,5 +1,6 @@
 import '../../../shared/widgets/contact_actions.dart';
 import 'package:flutter/material.dart';
+import '../../../shared/utils/posted_time.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
 import 'package:vitacare_ui/vitacare_ui.dart';
@@ -156,6 +157,11 @@ class RequirementRow extends StatelessWidget {
                     Text('· ${requirement.foodProvided ? 'Food' : 'No food'}'),
                     Text('· Vacancies: ${requirement.numberOfVacancies}'),
                   ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Posted: ${formatPostedDateTime(requirement.postedAt)}',
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: AppTypography.small),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
@@ -782,7 +788,7 @@ class RequirementReadOnlyDialog extends StatelessWidget {
               if (requirement.rejectionReason != null)
                 _DetailRow('Rejection Reason', requirement.rejectionReason!),
               const Divider(height: AppSpacing.lg),
-              _DetailRow('Posted', requirement.postedAt.split('T').first),
+              _DetailRow('Posted', formatPostedDateTime(requirement.postedAt)),
               const Divider(height: AppSpacing.lg),
               _OrganisationNotesSection(
                   organisationUserId: requirement.postedBy),

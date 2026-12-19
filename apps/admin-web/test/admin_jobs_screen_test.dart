@@ -934,6 +934,13 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Reopen'), findsNothing);
   });
 
+  testWidgets('every job row shows when it was posted, date and time', (tester) async {
+    final repo = _FakeAdminJobsRepository([_job()]);
+    await _pump(tester, repo);
+
+    expect(find.textContaining(RegExp(r'Posted: \d{1,2} Aug 2026, \d{1,2}:\d{2} (AM|PM)')), findsOneWidget);
+  });
+
   testWidgets('shows Remind for an active job but not a closed one',
       (tester) async {
     final repo = _FakeAdminJobsRepository(

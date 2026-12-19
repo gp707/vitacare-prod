@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/utils/posted_time.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vitacare_shared/vitacare_shared.dart';
@@ -1450,8 +1451,6 @@ class _AdminJobsScreenState extends ConsumerState<AdminJobsScreen> {
   }
 }
 
-String _formatDate(DateTime date) =>
-    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 /// Salary's unit follows Frequency of Care — a 'daily' job's figure is a
 /// per-day rate, everything else (including not-yet-picked) reads as
@@ -1563,7 +1562,7 @@ class _JobRow extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Posted: ${_formatDate(DateTime.parse(job.postedAt))}',
+          'Posted: ${formatPostedDateTime(job.postedAt)}',
           style: const TextStyle(color: AppColors.textSecondary, fontSize: AppTypography.small),
         ),
         if (job.description != null && job.description!.isNotEmpty) ...[
